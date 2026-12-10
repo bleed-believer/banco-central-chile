@@ -24,7 +24,8 @@ It has no runtime dependencies. What it handles for you:
   with the charset from the `content-type` header.
 - **Dates.** It sends and parses the API's date formats. You only work with `Date`.
 - **Errors.** It throws when the API reports a failure, instead of handing you a
-  JSON payload with an error code inside.
+  JSON payload with an error code inside. Every error has its own class, see
+  [Errors](#errors).
 
 ## Requirements
 
@@ -128,22 +129,53 @@ day before in Chile.
 
 ## Errors
 
-Both error classes are exported from the main entry point.
+Every error the library throws extends `BancoCentralChileError`, and every class
+is exported from the main entry point. Catch the base class to handle all of them
+at once, or a subclass to handle one case:
 
 ```ts
-import { BancoCentralChile, FailedJSONResponseError, InvalidJSONError } from '@bleed-believer/banco-central-chile';
+import { BancoCentralChile, BancoCentralChileError, FailedJSONResponseError } from '@bleed-believer/banco-central-chile';
 
 try {
     await bcc.getSeries('F073.TCO.PRE.Z.D');
 } catch (err) {
-    if (err instanceof FailedJSONResponseError) {
-        console.error(err.code, err.message);
+    if (err instanceof FailedJSONResponseError && err.code === -50) {
+        // The series does not exist.
+    } else if (err instanceof BancoCentralChileError) {
+        console.error(err.name, err.message);
+    } else {
+        throw err;
     }
 }
 ```
 
-- **`FailedJSONResponseError`**: the API answered with an error. `code` is the
-  API's error code and `message` its description. The ones seen in practice:
+| Class                     | When                                                              | Properties                  |
+|---------------------------|-------------------------------------------------------------------|-----------------------------|
+| `RequestFailedError`      | The request got no response, or its body could not be read.      | `cause`                     |
+| `NonJSONResponseError`    | The body is not JSON, e.g. an HTML error page.                    | `status`, `body`, `cause`   |
+| `InvalidJSONError`        | The body is JSON, but not the shape the API answers with.         | `status`, `received`        |
+| `FailedJSONResponseError` | The API answered with an error.                                   | `code`, `status`            |
+| `InvalidDateError`        | A date can't be converted, in either direction.                   | `value`                     |
+
+- **`RequestFailedError`**: `fetch` failed before getting a response (DNS, refused
+  connection, reset socket), or the connection dropped while reading the body. The
+  original error is in `cause`. The message never includes the request URL, since
+  it carries the API key.
+
+- **`NonJSONResponseError`**: the body could not be parsed as JSON. This usually
+  means the response came from something other than the API: an HTML error page
+  from its server, a gateway, or the proxy set as [`baseURL`](#custom-base-url).
+  `status` holds the HTTP status, `body` the whole decoded body (the message only
+  shows its first 200 characters), and `cause` the `SyntaxError` from `JSON.parse`.
+
+- **`InvalidJSONError`**: the JSON has no numeric `Codigo` and string `Descripcion`,
+  or a successful response lacks the data of the method, such as `SeriesInfos` or
+  `Series.Obs`. `received` holds the parsed JSON. `status` holds the HTTP status,
+  or `null` when the check happened after the request.
+
+- **`FailedJSONResponseError`**: `Codigo` is not `0`, or the HTTP status is not
+  2xx. `code` is the API's error code, `message` its description and `status` the
+  HTTP status. The codes seen in practice:
 
   | `code` | Cause                                                          |
   |--------|----------------------------------------------------------------|
@@ -151,8 +183,13 @@ try {
   | `-5`   | Invalid credentials: the API key is wrong.                     |
   | `-50`  | The series does not exist.                                     |
 
-- **`InvalidJSONError`**: the response is JSON, but not the shape the API
-  normally answers with. `status` holds the HTTP status.
+  If the API reports success (`code` `0`) with a failed HTTP status, the error is
+  still thrown, with a message that includes the status.
+
+- **`InvalidDateError`**: `from` or `to` is an `Invalid Date` (e.g.
+  `new Date('foo')`), in which case nothing is sent to the API; or the API sent a
+  date that is not a valid `DD-MM-YYYY`. `value` holds the `Date` or the string
+  that failed.
 
 ## Rate limit
 

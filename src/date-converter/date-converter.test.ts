@@ -1,8 +1,9 @@
+import { BancoCentralChileError, InvalidDateError } from '../errors/index.ts';
 import { describe, it } from 'node:test';
 import { DateConverter } from './date-converter.ts';
 
-const FORMAT_ERROR = /^Error: Invalid date format: ".*"\. Expected "DD-MM-YYYY"/;
-const CALENDAR_ERROR = /^Error: Invalid date: ".*" does not exist in the calendar\.$/;
+const FORMAT_ERROR = /^InvalidDateError: Invalid date format: ".*"\. Expected "DD-MM-YYYY"/;
+const CALENDAR_ERROR = /^InvalidDateError: Invalid date: ".*" does not exist in the calendar\.$/;
 
 describe('DateConverter', () => {
     const converter = new DateConverter();
@@ -93,9 +94,17 @@ describe('DateConverter', () => {
                 t.assert.throws(
                     () => converter.toDate('2025-09-22'),
                     {
-                        name: 'Error',
+                        name: 'InvalidDateError',
+                        value: '2025-09-22',
                         message: 'Invalid date format: "2025-09-22". Expected "DD-MM-YYYY" (e.g. "31-12-2025").'
                     }
+                );
+            });
+
+            it('Throws an InvalidDateError, which is a BancoCentralChileError', (t: it.TestContext) => {
+                t.assert.throws(
+                    () => converter.toDate('foo'),
+                    (err: unknown) => err instanceof InvalidDateError && err instanceof BancoCentralChileError
                 );
             });
         });
@@ -127,7 +136,8 @@ describe('DateConverter', () => {
                 t.assert.throws(
                     () => converter.toDate('30-02-2025'),
                     {
-                        name: 'Error',
+                        name: 'InvalidDateError',
+                        value: '30-02-2025',
                         message: 'Invalid date: "30-02-2025" does not exist in the calendar.'
                     }
                 );
@@ -218,9 +228,22 @@ describe('DateConverter', () => {
 
             for (const value of values) {
                 it(`Throws an error for ${String(value)} (${JSON.stringify(value)})`, (t: it.TestContext) => {
-                    t.assert.throws(() => converter.toString(value), Error);
+                    t.assert.throws(
+                        () => converter.toString(value),
+                        (err: unknown) => err instanceof InvalidDateError && err.value === value
+                    );
                 });
             }
+
+            it('Describes the error in the message', (t: it.TestContext) => {
+                t.assert.throws(
+                    () => converter.toString(new Date(NaN)),
+                    {
+                        name: 'InvalidDateError',
+                        message: 'Invalid date: the Date has no time value (Invalid Date).'
+                    }
+                );
+            });
 
             it('Formats a valid date after a failed one', (t: it.TestContext) => {
                 t.assert.throws(() => converter.toString(new Date(NaN)));

@@ -1,22 +1,33 @@
 import type { FetchResponse } from './interfaces/index.ts';
 
-import { FailedJSONResponseError, InvalidJSONError } from './errors/index.ts';
+import { BancoCentralChileError, FailedJSONResponseError, InvalidJSONError } from '../errors/index.ts';
+import { NonJSONResponseError, RequestFailedError } from '../errors/index.ts';
 import { describe, it } from 'node:test';
 import { APIFetch } from './api-fetch.ts';
+
+interface FakeResponseInit {
+    ok?: boolean;
+    status?: number;
+    contentType?: string | null;
+}
 
 /**
  * Builds a fake response whose body is encoded with the charset declared
  * in "contentType" (ISO-8859-1 by default, like the real API).
  */
-function fakeResponse(
-    body: unknown,
-    init?: { ok?: boolean; status?: number; contentType?: string | null; }
-): FetchResponse {
+function fakeResponse(body: unknown, init?: FakeResponseInit): FetchResponse {
+    return rawResponse(JSON.stringify(body), init);
+}
+
+/**
+ * Like "fakeResponse", but the body is sent as it is, without
+ * converting it to JSON.
+ */
+function rawResponse(text: string, init?: FakeResponseInit): FetchResponse {
     const contentType = init?.contentType === undefined
     ?   'application/json; charset=ISO-8859-1'
     :   init.contentType;
 
-    const text = JSON.stringify(body);
     const bytes = /utf-8/i.test(contentType ?? '')
     ?   new TextEncoder().encode(text)
     :   new Uint8Array(Buffer.from(text, 'latin1'));
@@ -111,38 +122,226 @@ describe('APIFetch', () => {
         t.assert.strictEqual(res.Descripcion, 'Success');
     });
 
-    it('Get failed error response', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', undefined, {
-            fetch: () => Promise.resolve(fakeResponse({
-                Codigo: -1,
-                Descripcion: 'joder chaval'
-            }))
+    describe('FailedJSONResponseError', () => {
+        it('Thrown when "Codigo" is not 0', async (t: it.TestContext) => {
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(fakeResponse({
+                    Codigo: -1,
+                    Descripcion: 'joder chaval'
+                }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof FailedJSONResponseError);
+                t.assert.ok(err instanceof BancoCentralChileError);
+                t.assert.strictEqual(err.name,      'FailedJSONResponseError');
+                t.assert.strictEqual(err.code,      -1);
+                t.assert.strictEqual(err.status,    200);
+                t.assert.strictEqual(err.message,   'joder chaval');
+                return true;
+            });
         });
 
-        try {
-            await api.fetch();
-            t.assert.fail('This call would be fail');
-        } catch (err) {
-            t.assert.ok(err instanceof FailedJSONResponseError);
-            t.assert.strictEqual((err as any).code,         -1);
-            t.assert.strictEqual((err as Error).message,    'joder chaval');
-        }
+        it('Uses the API\'s description with a failed HTTP status', async (t: it.TestContext) => {
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(fakeResponse({
+                    Codigo: -5,
+                    Descripcion: 'Invalid username or password'
+                }, { ok: false, status: 401 }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof FailedJSONResponseError);
+                t.assert.strictEqual(err.code,      -5);
+                t.assert.strictEqual(err.status,    401);
+                t.assert.strictEqual(err.message,   'Invalid username or password');
+                return true;
+            });
+        });
+
+        it('Thrown with a failed HTTP status even when "Codigo" is 0', async (t: it.TestContext) => {
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(fakeResponse({
+                    Codigo: 0,
+                    Descripcion: 'Success'
+                }, { ok: false, status: 500 }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof FailedJSONResponseError);
+                t.assert.strictEqual(err.code,      0);
+                t.assert.strictEqual(err.status,    500);
+                t.assert.strictEqual(
+                    err.message,
+                    'The API answered with HTTP 500, but reported success ("Success").'
+                );
+                return true;
+            });
+        });
     });
 
-    it('Get invalid JSON error', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', undefined, {
-            fetch: () => Promise.resolve(fakeResponse({
-                caca: true,
-                ñee: 'jaja'
-            }))
+    describe('InvalidJSONError', () => {
+        it('Thrown when the JSON has an unexpected shape', async (t: it.TestContext) => {
+            const received = { caca: true, ñee: 'jaja' };
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(fakeResponse(received, { ok: false, status: 404 }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof InvalidJSONError);
+                t.assert.ok(err instanceof BancoCentralChileError);
+                t.assert.strictEqual(err.name,      'InvalidJSONError');
+                t.assert.strictEqual(err.status,    404);
+                t.assert.deepStrictEqual(err.received, received);
+                t.assert.strictEqual(
+                    err.message,
+                    'Expected {"Codigo": number; "Descripcion": string}, received {"caca":true,"ñee":"jaja"}'
+                );
+                return true;
+            });
         });
 
-        try {
-            await api.fetch();
-            t.assert.fail('This call would be fail');
-        } catch (err) {
-            t.assert.ok(err instanceof InvalidJSONError);
-        }
+        it('Thrown when the JSON is not an object', async (t: it.TestContext) => {
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(rawResponse('null'))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof InvalidJSONError);
+                t.assert.strictEqual(err.received, null);
+                return true;
+            });
+        });
+
+        it('Truncates a large JSON in the message', async (t: it.TestContext) => {
+            const received = { list: Array.from({ length: 1000 }, (_, i) => i) };
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(fakeResponse(received))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof InvalidJSONError);
+                t.assert.ok(err.message.length < 300, `Message too long: ${err.message.length}`);
+                t.assert.ok(err.message.endsWith('…'));
+                t.assert.deepStrictEqual(err.received, received);
+                return true;
+            });
+        });
+    });
+
+    describe('NonJSONResponseError', () => {
+        it('Thrown when the body is HTML', async (t: it.TestContext) => {
+            const html = '<html><body><h1>502 Bad Gateway</h1></body></html>';
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(rawResponse(html, {
+                    ok: false,
+                    status: 502,
+                    contentType: 'text/html; charset=utf-8'
+                }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof NonJSONResponseError);
+                t.assert.ok(err instanceof BancoCentralChileError);
+                t.assert.ok(err.cause instanceof SyntaxError);
+                t.assert.strictEqual(err.name,      'NonJSONResponseError');
+                t.assert.strictEqual(err.status,    502);
+                t.assert.strictEqual(err.body,      html);
+                t.assert.strictEqual(
+                    err.message,
+                    `Expected a JSON response (HTTP 502), received ${JSON.stringify(html)}`
+                );
+                return true;
+            });
+        });
+
+        it('Thrown when the body is empty', async (t: it.TestContext) => {
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(rawResponse('', { ok: false, status: 503 }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof NonJSONResponseError);
+                t.assert.strictEqual(err.status,    503);
+                t.assert.strictEqual(err.body,      '');
+                return true;
+            });
+        });
+
+        it('Decodes the body and truncates it only in the message', async (t: it.TestContext) => {
+            const text = 'Índice: ' + 'x'.repeat(1000);
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve(rawResponse(text, { status: 500, ok: false }))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof NonJSONResponseError);
+                t.assert.strictEqual(err.body, text);
+                t.assert.ok(err.message.length < 300, `Message too long: ${err.message.length}`);
+                t.assert.ok(err.message.includes('Índice: xxx'));
+                return true;
+            });
+        });
+    });
+
+    describe('RequestFailedError', () => {
+        it('Thrown when fetch rejects', async (t: it.TestContext) => {
+            const cause = new TypeError('fetch failed');
+            const api = new APIFetch('secret-key', undefined, {
+                fetch: () => Promise.reject(cause)
+            });
+
+            await t.assert.rejects(api.fetch({ foo: 'bar' }), (err: unknown) => {
+                t.assert.ok(err instanceof RequestFailedError);
+                t.assert.ok(err instanceof BancoCentralChileError);
+                t.assert.strictEqual(err.name,  'RequestFailedError');
+                t.assert.strictEqual(err.cause, cause);
+                return true;
+            });
+        });
+
+        it('Thrown when fetch throws synchronously', async (t: it.TestContext) => {
+            const cause = new Error('boom');
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => { throw cause; }
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof RequestFailedError);
+                t.assert.strictEqual(err.cause, cause);
+                return true;
+            });
+        });
+
+        it('Thrown when the body can\'t be read', async (t: it.TestContext) => {
+            const cause = new Error('terminated');
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    arrayBuffer: () => Promise.reject(cause)
+                })
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof RequestFailedError);
+                t.assert.strictEqual(err.cause, cause);
+                return true;
+            });
+        });
+
+        it('Does not include the API key in the message', async (t: it.TestContext) => {
+            const api = new APIFetch('secret-key', undefined, {
+                fetch: () => Promise.reject(new TypeError('fetch failed'))
+            });
+
+            await t.assert.rejects(api.fetch(), (err: unknown) => {
+                t.assert.ok(err instanceof RequestFailedError);
+                t.assert.ok(!err.message.includes('secret-key'));
+                t.assert.ok(!String(err.stack).includes('secret-key'));
+                return true;
+            });
+        });
     });
 
     it('Multiple calls', async (t: it.TestContext) => {

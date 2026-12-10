@@ -3,6 +3,7 @@ import type { SearchSeriesFrequency, SeriesInfo, SearchSeriesResponse } from './
 import type { Series, GetSeriesResponse } from './interfaces/index.ts';
 
 import { DateConverter } from '../date-converter/date-converter.ts';
+import { InvalidJSONError } from '../errors/index.ts';
 import { APIFetch } from '../api-fetch/index.ts';
 
 export class BancoCentralChile {
@@ -24,6 +25,10 @@ export class BancoCentralChile {
             function: 'SearchSeries',
             frequency
         });
+
+        if (!Array.isArray(json?.SeriesInfos)) {
+            throw new InvalidJSONError(null, json, '{"SeriesInfos": object[]}');
+        }
 
         return json.SeriesInfos.map(x => ({
             ...x,
@@ -55,6 +60,14 @@ export class BancoCentralChile {
             ?   this.#dateConverter.toString(options.to)
             :   null,
         });
+
+        if (
+            typeof json?.Series !== 'object' ||
+            json.Series === null ||
+            !Array.isArray(json.Series.Obs)
+        ) {
+            throw new InvalidJSONError(null, json, '{"Series": {"Obs": object[]}}');
+        }
 
         return {
             seriesId:   json.Series.seriesId,

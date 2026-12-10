@@ -1,6 +1,7 @@
-import type { APIFetchInject, JSONResponse } from './interfaces/index.ts';
+import type { APIFetchInject, FetchResponse, JSONResponse } from './interfaces/index.ts';
 
-import { InvalidJSONError, FailedJSONResponseError } from './errors/index.ts';
+import { FailedJSONResponseError, InvalidJSONError } from '../errors/index.ts';
+import { NonJSONResponseError, RequestFailedError } from '../errors/index.ts';
 
 // The charset the API declares in its "content-type" header.
 const DEFAULT_CHARSET = 'iso-8859-1';
@@ -49,9 +50,22 @@ export class APIFetch {
             }
         }
 
-        const resp = await this.#injected.fetch(url);
-        const text = this.#decode(await resp.arrayBuffer(), resp.headers?.get('content-type'));
-        const json = JSON.parse(text);
+        let resp: FetchResponse;
+        let body: ArrayBuffer;
+        try {
+            resp = await this.#injected.fetch(url);
+            body = await resp.arrayBuffer();
+        } catch (cause) {
+            throw new RequestFailedError({ cause });
+        }
+
+        const text = this.#decode(body, resp.headers?.get('content-type'));
+        let json: any;
+        try {
+            json = JSON.parse(text);
+        } catch (cause) {
+            throw new NonJSONResponseError(resp.status, text, { cause });
+        }
 
         if (
             typeof json?.Codigo !== 'number' ||
@@ -60,8 +74,17 @@ export class APIFetch {
             throw new InvalidJSONError(resp.status, json);
         }
 
-        if (json.Codigo !== 0 || !resp.ok) {
-            throw new FailedJSONResponseError(json.Codigo, json.Descripcion);
+        if (json.Codigo !== 0) {
+            throw new FailedJSONResponseError(json.Codigo, json.Descripcion, resp.status);
+        }
+
+        if (!resp.ok) {
+            // "Descripcion" is "Success" here, which alone would be misleading.
+            throw new FailedJSONResponseError(
+                json.Codigo,
+                `The API answered with HTTP ${resp.status ?? 'unknown'}, but reported success (${JSON.stringify(json.Descripcion)}).`,
+                resp.status
+            );
         }
 
         return json;

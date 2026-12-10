@@ -1,5 +1,22 @@
+import { InvalidDateError, InvalidJSONError } from '../errors/index.ts';
 import { BancoCentralChile } from './banco-central-chile.ts';
 import { describe, it } from 'node:test';
+
+/**
+ * Builds an "apiFetchConstructor" whose "fetch" resolves with "response"
+ * and counts how many times it was called.
+ */
+function fakeAPIFetch(response: unknown) {
+    const calls = { count: 0 };
+    const apiFetchConstructor = class {
+        fetch = () => {
+            calls.count++;
+            return Promise.resolve(response as any);
+        };
+    };
+
+    return { calls, apiFetchConstructor };
+}
 
 describe('BancoCentralChile', async () => {
     it('BancoCentralChile.searchSeries', async (t: it.TestContext) => {
@@ -125,5 +142,113 @@ describe('BancoCentralChile', async () => {
         t.assert.deepStrictEqual(args, [
             [ 'caca', 'https://proxy.example.com/bcch' ]
         ]);
+    });
+
+    describe('InvalidJSONError', () => {
+        const searchSeriesBodies: [ string, unknown ][] = [
+            [ 'without "SeriesInfos"',          { Codigo: 0, Descripcion: 'Success' } ],
+            [ 'with "SeriesInfos" null',        { Codigo: 0, Descripcion: 'Success', SeriesInfos: null } ],
+            [ 'with "SeriesInfos" not array',   { Codigo: 0, Descripcion: 'Success', SeriesInfos: {} } ],
+        ];
+
+        for (const [ title, body ] of searchSeriesBodies) {
+            it(`searchSeries: thrown ${title}`, async (t: it.TestContext) => {
+                const { apiFetchConstructor } = fakeAPIFetch(body);
+                const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+
+                await t.assert.rejects(bcc.searchSeries('DAILY'), (err: unknown) => {
+                    t.assert.ok(err instanceof InvalidJSONError);
+                    t.assert.strictEqual(err.status, null);
+                    t.assert.deepStrictEqual(err.received, body);
+                    t.assert.match(err.message, /^Expected \{"SeriesInfos": object\[\]\}, received /);
+                    return true;
+                });
+            });
+        }
+
+        const getSeriesBodies: [ string, unknown ][] = [
+            [ 'without "Series"',           { Codigo: 0, Descripcion: 'Success' } ],
+            [ 'with "Series" null',         { Codigo: 0, Descripcion: 'Success', Series: null } ],
+            [ 'without "Series.Obs"',       { Codigo: 0, Descripcion: 'Success', Series: {} } ],
+            [ 'with "Series.Obs" null',     { Codigo: 0, Descripcion: 'Success', Series: { Obs: null } } ],
+        ];
+
+        for (const [ title, body ] of getSeriesBodies) {
+            it(`getSeries: thrown ${title}`, async (t: it.TestContext) => {
+                const { apiFetchConstructor } = fakeAPIFetch(body);
+                const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+
+                await t.assert.rejects(bcc.getSeries('foo'), (err: unknown) => {
+                    t.assert.ok(err instanceof InvalidJSONError);
+                    t.assert.strictEqual(err.status, null);
+                    t.assert.deepStrictEqual(err.received, body);
+                    t.assert.match(err.message, /^Expected \{"Series": \{"Obs": object\[\]\}\}, received /);
+                    return true;
+                });
+            });
+        }
+    });
+
+    describe('InvalidDateError', () => {
+        const ranges: [ string, { from?: Date; to?: Date; } ][] = [
+            [ '"from"', { from: new Date(NaN) } ],
+            [ '"to"',   { to: new Date('foo') } ],
+        ];
+
+        for (const [ title, range ] of ranges) {
+            it(`getSeries: thrown with an invalid ${title}, without calling the API`, async (t: it.TestContext) => {
+                const { calls, apiFetchConstructor } = fakeAPIFetch({});
+                const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+
+                await t.assert.rejects(bcc.getSeries('foo', range), InvalidDateError);
+                t.assert.strictEqual(calls.count, 0);
+            });
+        }
+
+        it('getSeries: thrown when the API sends an unexpected date', async (t: it.TestContext) => {
+            const { apiFetchConstructor } = fakeAPIFetch({
+                Codigo: 0,
+                Descripcion: 'Success',
+                Series: {
+                    descripEsp: 'foo',
+                    descripIng: 'foo',
+                    seriesId: 'foo',
+                    Obs: [ { indexDateString: '2026-01-01', statusCode: 'OK', value: '1' } ]
+                }
+            });
+
+            const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+            await t.assert.rejects(bcc.getSeries('foo'), (err: unknown) => {
+                t.assert.ok(err instanceof InvalidDateError);
+                t.assert.strictEqual(err.value, '2026-01-01');
+                return true;
+            });
+        });
+
+        it('searchSeries: thrown when the API sends an unexpected date', async (t: it.TestContext) => {
+            const { apiFetchConstructor } = fakeAPIFetch({
+                Codigo: 0,
+                Descripcion: 'Success',
+                SeriesInfos: [
+                    {
+                        seriesId:           'foo',
+                        frequencyCode:      'DAILY',
+                        spanishTitle:       'foo',
+                        englishTitle:       'foo',
+                        firstObservation:   'ND',
+                        lastObservation:    'ND',
+                        createdAt:          '',
+                        updatedAt:          '01-01-2026',
+                    }
+                ]
+            });
+
+            const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+            await t.assert.rejects(bcc.searchSeries('DAILY'), (err: unknown) => {
+                t.assert.ok(err instanceof InvalidDateError);
+                t.assert.strictEqual(err.value, '');
+                return true;
+            });
+        });
     });
 });

@@ -1,3 +1,5 @@
+import { InvalidDateError } from '../errors/index.ts';
+
 export class DateConverter {
     // Without the "g" flag: a global regexp keeps "lastIndex" between calls,
     // which makes every other call to "exec" fail.
@@ -6,7 +8,8 @@ export class DateConverter {
     toDate(value: string): Date {
         const groups = this.#regexp.exec(value)?.groups;
         if (!groups) {
-            throw new Error(
+            throw new InvalidDateError(
+                value,
                 `Invalid date format: ${JSON.stringify(value)}. Expected "DD-MM-YYYY" (e.g. "31-12-2025").`
             );
         }
@@ -23,7 +26,8 @@ export class DateConverter {
             parsed.getMonth() !== month ||
             parsed.getDate() !== date
         ) {
-            throw new Error(
+            throw new InvalidDateError(
+                value,
                 `Invalid date: ${JSON.stringify(value)} does not exist in the calendar.`
             );
         }
@@ -32,8 +36,8 @@ export class DateConverter {
     }
 
     toString(v: Date): string {
-        if (isNaN(v as any)) {
-            throw new Error('Agrega un error aquí para una fecha no parseable');
+        if (isNaN(v.getTime())) {
+            throw new InvalidDateError(v, 'Invalid date: the Date has no time value (Invalid Date).');
         }
 
         const dd = v
