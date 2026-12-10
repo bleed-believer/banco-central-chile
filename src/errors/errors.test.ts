@@ -2,6 +2,7 @@ import { BancoCentralChileError, FailedJSONResponseError, InvalidDateError } fro
 import { InvalidJSONError, NonJSONResponseError, RequestFailedError } from './index.ts';
 import { describe, it } from 'node:test';
 import { truncate } from './truncate.ts';
+import { inspect } from 'node:util';
 
 describe('Errors', () => {
     const errors: [ string, Error ][] = [
@@ -25,6 +26,28 @@ describe('Errors', () => {
                 t.assert.ok(String(err).startsWith(`${name}: `), String(err));
                 t.assert.ok(String(err.stack).startsWith(`${name}: `), String(err.stack));
             });
+        });
+    }
+
+    // Own enumerable properties, so "console.log", "JSON.stringify" and
+    // structured loggers show them.
+    const properties: [ string, Error, Record<string, unknown> ][] = [
+        [ 'NonJSONResponseError',       new NonJSONResponseError(500, '<html>'),        { status: 500, body: '<html>' } ],
+        [ 'InvalidJSONError',           new InvalidJSONError(200, { foo: 1 }),          { status: 200, received: { foo: 1 } } ],
+        [ 'FailedJSONResponseError',    new FailedJSONResponseError(-50, 'foo', 200),   { code: -50, status: 200 } ],
+        [ 'InvalidDateError',           new InvalidDateError('31-02-2026', 'foo'),      { value: '31-02-2026' } ],
+    ];
+
+    for (const [ name, err, expected ] of properties) {
+        it(`${name}: shows its properties when logged`, (t: it.TestContext) => {
+            const json = JSON.parse(JSON.stringify(err));
+            const inspected = inspect(err);
+            for (const [ key, value ] of Object.entries(expected)) {
+                t.assert.ok(Object.keys(err).includes(key), key);
+                t.assert.deepStrictEqual((err as any)[key], value);
+                t.assert.deepStrictEqual(json[key], value);
+                t.assert.ok(inspected.includes(`${key}: ${inspect(value)}`), inspected);
+            }
         });
     }
 

@@ -9,15 +9,8 @@ const API_SHAPE = '{"Codigo": number; "Descripcion": string}';
 export class InvalidJSONError extends BancoCentralChileError {
     override name = 'InvalidJSONError';
 
-    #status: number | null;
-    get status(): number | null {
-        return this.#status;
-    }
-
-    #received: unknown;
-    get received(): unknown {
-        return this.#received;
-    }
+    readonly status: number | null;
+    readonly received: unknown;
 
     constructor(
         status: number | null,
@@ -30,7 +23,7 @@ export class InvalidJSONError extends BancoCentralChileError {
             options
         );
 
-        this.#status = status;
-        this.#received = received;
+        this.status = status;
+        this.received = received;
     }
 }

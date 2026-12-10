@@ -3,7 +3,7 @@ import type { SearchSeriesFrequency, SeriesInfo, SearchSeriesResponse } from './
 import type { Series, GetSeriesResponse } from './interfaces/index.ts';
 
 import { DateConverter } from '../date-converter/date-converter.ts';
-import { InvalidJSONError } from '../errors/index.ts';
+import { InvalidDateError, InvalidJSONError } from '../errors/index.ts';
 import { APIFetch } from '../api-fetch/index.ts';
 
 export class BancoCentralChile {
@@ -18,6 +18,26 @@ export class BancoCentralChile {
         this.#dateConverter = inject?.dateConverter
         ?   inject?.dateConverter
         :   new DateConverter();
+    }
+
+    /**
+     * Converts "from" or "to" to the API's format, or "null" to leave it out.
+     * Anything other than a "Date" throws: ignoring it would silently fetch
+     * the whole series.
+     */
+    #toDateParam(name: 'from' | 'to', value: unknown): string | null {
+        if (value === undefined) {
+            return null;
+        }
+
+        if (!(value instanceof Date)) {
+            throw new InvalidDateError(
+                value,
+                `Invalid date: "${name}" must be a Date, received ${value === null ? 'null' : typeof value}.`
+            );
+        }
+
+        return this.#dateConverter.toString(value);
     }
 
     async searchSeries(frequency: SearchSeriesFrequency): Promise<SeriesInfo[]> {
@@ -53,12 +73,8 @@ export class BancoCentralChile {
         const json = await this.#apiFetch.fetch<GetSeriesResponse>({
             timeseries: seriesId,
             function: 'GetSeries',
-            firstdate: options?.from instanceof Date
-            ?   this.#dateConverter.toString(options.from)
-            :   null,
-            lastdate: options?.to instanceof Date
-            ?   this.#dateConverter.toString(options.to)
-            :   null,
+            firstdate: this.#toDateParam('from', options?.from),
+            lastdate: this.#toDateParam('to', options?.to),
         });
 
         if (

@@ -186,10 +186,14 @@ try {
   If the API reports success (`code` `0`) with a failed HTTP status, the error is
   still thrown, with a message that includes the status.
 
-- **`InvalidDateError`**: `from` or `to` is an `Invalid Date` (e.g.
-  `new Date('foo')`), in which case nothing is sent to the API; or the API sent a
-  date that is not a valid `DD-MM-YYYY`. `value` holds the `Date` or the string
-  that failed.
+- **`InvalidDateError`**: `from` or `to` is not a `Date` (e.g. the string
+  `'2024-01-01'`, or `null`) or is an `Invalid Date` (e.g. `new Date('foo')`), in
+  which case nothing is sent to the API; or the API sent a date that is not a valid
+  `DD-MM-YYYY`. `value` holds the value that failed. To leave out `from` or `to`,
+  omit it or pass `undefined`.
+
+The properties in the table are plain own properties, so `console.log(err)`,
+`JSON.stringify(err)` and structured loggers show them along with the message.
 
 ## Rate limit
 

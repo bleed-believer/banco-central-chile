@@ -7,19 +7,12 @@ import { BancoCentralChileError } from './banco-central-chile.error.ts';
 export class FailedJSONResponseError extends BancoCentralChileError {
     override name = 'FailedJSONResponseError';
 
-    #code: number;
-    get code(): number {
-        return this.#code;
-    }
-
-    #status: number | null;
-    get status(): number | null {
-        return this.#status;
-    }
+    readonly code: number;
+    readonly status: number | null;
 
     constructor(code: number, message: string, status: number | null, options?: ErrorOptions) {
         super(message, options);
-        this.#code = code;
-        this.#status = status;
+        this.code = code;
+        this.status = status;
     }
 }

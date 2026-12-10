@@ -205,6 +205,52 @@ describe('BancoCentralChile', async () => {
             });
         }
 
+        // Values that only reach the library from untyped code.
+        const notDates: [ string, Record<string, unknown>, unknown, string ][] = [
+            [ 'a string as "from"',   { from: '2024-01-01' },   '2024-01-01',   '"from" must be a Date, received string.' ],
+            [ 'a number as "to"',     { to: 1700000000000 },    1700000000000,  '"to" must be a Date, received number.' ],
+            [ 'null as "from"',       { from: null },           null,           '"from" must be a Date, received null.' ],
+        ];
+
+        for (const [ title, range, value, message ] of notDates) {
+            it(`getSeries: thrown with ${title}, without calling the API`, async (t: it.TestContext) => {
+                const { calls, apiFetchConstructor } = fakeAPIFetch({});
+                const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+
+                await t.assert.rejects(bcc.getSeries('foo', range as any), (err: unknown) => {
+                    t.assert.ok(err instanceof InvalidDateError);
+                    t.assert.strictEqual(err.value, value);
+                    t.assert.strictEqual(err.message, `Invalid date: ${message}`);
+                    return true;
+                });
+
+                t.assert.strictEqual(calls.count, 0);
+            });
+        }
+
+        it('getSeries: leaves out "from" and "to" when they are undefined', async (t: it.TestContext) => {
+            const options: Record<string, any>[] = [];
+            const bcc = new BancoCentralChile('caca', undefined, {
+                apiFetchConstructor: class {
+                    fetch = (opts: Record<string, any>) => {
+                        options.push(opts);
+                        return Promise.resolve({
+                            Codigo: 0,
+                            Descripcion: 'Success',
+                            Series: { seriesId: 'foo', descripEsp: 'foo', descripIng: 'foo', Obs: [] }
+                        } as any);
+                    };
+                }
+            });
+
+            await bcc.getSeries('foo');
+            await bcc.getSeries('foo', { from: undefined, to: undefined });
+            for (const opts of options) {
+                t.assert.strictEqual(opts.firstdate, null);
+                t.assert.strictEqual(opts.lastdate, null);
+            }
+        });
+
         it('getSeries: thrown when the API sends an unexpected date', async (t: it.TestContext) => {
             const { apiFetchConstructor } = fakeAPIFetch({
                 Codigo: 0,

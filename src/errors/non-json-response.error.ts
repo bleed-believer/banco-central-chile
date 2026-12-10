@@ -8,15 +8,8 @@ import { truncate } from './truncate.ts';
 export class NonJSONResponseError extends BancoCentralChileError {
     override name = 'NonJSONResponseError';
 
-    #status: number | null;
-    get status(): number | null {
-        return this.#status;
-    }
-
-    #body: string;
-    get body(): string {
-        return this.#body;
-    }
+    readonly status: number | null;
+    readonly body: string;
 
     constructor(status: number | null, body: string, options?: ErrorOptions) {
         super(
@@ -24,7 +17,7 @@ export class NonJSONResponseError extends BancoCentralChileError {
             options
         );
 
-        this.#status = status;
-        this.#body = body;
+        this.status = status;
+        this.body = body;
     }
 }
