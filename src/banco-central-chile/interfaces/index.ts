@@ -1,0 +1,11 @@
+export type { APIFetchObject } from './api-fetch.object.ts';
+export type { DateConverterObject } from './date-converter.object.ts';
+export type { BancoCentralChileInject } from './banco-central-chile.inject.ts';
+
+export type { SeriesInfo } from './series-info.ts';
+export type { SearchSeriesResponse } from './search-series.response.ts';
+export type { SearchSeriesFrequency } from './search-series.frequency.ts';
+
+export type { Series } from './series.ts';
+export type { SeriesObservation } from './series-observation.ts';
+export type { GetSeriesResponse } from './get-series.response.ts';
