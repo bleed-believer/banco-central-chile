@@ -2,6 +2,7 @@
     "extends": "./tsconfig.json",
     "exclude": [
         "src/**/*.test.ts",
+        "src/**/*.e2e.ts",
         "src/env.ts"
     ],
     "compilerOptions": {

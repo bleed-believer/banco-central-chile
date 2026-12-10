@@ -10,7 +10,8 @@
     }
   },
   "scripts": {
-    "test": "clear; node --import @bleed-believer/cli --test ./src/**/*.test.ts",
+    "e2e": "clear; node --test \"./src/**/*.e2e.ts\"",
+    "test": "clear; node --test \"./src/**/*.test.ts\" --test-concurrency=1",
     "build:cls": "rm -rf ./dist",
     "build:mts": "bleed build --config ./tsconfig.build.json",
     "build:dts": "tsc --project ./tsconfig.build.json",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@bleed-believer/cli": "^1.1.0",
+    "@bleed-believer/env": "^0.0.0",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }
