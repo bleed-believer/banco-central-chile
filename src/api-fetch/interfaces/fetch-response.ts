@@ -1,7 +1,11 @@
-import type { JSONResponse } from './json-response.ts';
-
-export interface FetchResponse<T extends Record<string, any>> {
+export interface FetchResponse {
     ok: boolean;
     status: number | null;
-    json(): Promise<JSONResponse<T>>;
+    headers?: {
+        get(name: string): string | null;
+    };
+
+    // The raw body is read instead of using "json()", because the API answers
+    // in ISO-8859-1 and "json()" always decodes as UTF-8.
+    arrayBuffer(): Promise<ArrayBuffer>;
 }

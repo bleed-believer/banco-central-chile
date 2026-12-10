@@ -1,5 +1,9 @@
 import type { APIFetchInject, JSONResponse } from './interfaces/index.ts';
+
 import { InvalidJSONError, FailedJSONResponseError } from './errors/index.ts';
+
+// The charset the API declares in its "content-type" header.
+const DEFAULT_CHARSET = 'iso-8859-1';
 
 export class APIFetch {
     #injected: Required<APIFetchInject>;
@@ -10,8 +14,24 @@ export class APIFetch {
         this.#url.searchParams.set('token', apiKey);
 
         this.#injected = {
-            fetch:  inject?.fetch?.bind(inject) ?? globalThis.fetch
+            // Browsers throw "Illegal invocation" when the native fetch
+            // is called with any "this" other than "globalThis".
+            fetch:  inject?.fetch?.bind(inject) ?? globalThis.fetch.bind(globalThis)
         };
+    }
+
+    #decode(body: ArrayBuffer, contentType: string | null | undefined): string {
+        const charset = /charset=([^;]+)/i
+            .exec(contentType ?? '')?.[1]
+            .trim()
+            .replace(/^"|"$/g, '');
+
+        try {
+            return new TextDecoder(charset ?? DEFAULT_CHARSET).decode(body);
+        } catch {
+            // Unknown charset label.
+            return new TextDecoder(DEFAULT_CHARSET).decode(body);
+        }
     }
 
     async fetch<T extends Record<string, any>>(options?: Record<string, any>): Promise<JSONResponse<T>> {
@@ -30,12 +50,13 @@ export class APIFetch {
             }
         }
 
-        const resp = await this.#injected.fetch<T>(url);
-        const json = await resp.json();
+        const resp = await this.#injected.fetch(url);
+        const text = this.#decode(await resp.arrayBuffer(), resp.headers?.get('content-type'));
+        const json = JSON.parse(text);
 
         if (
-            typeof json.Codigo !== 'number' ||
-            typeof json.Descripcion !== 'string'
+            typeof json?.Codigo !== 'number' ||
+            typeof json?.Descripcion !== 'string'
         ) {
             throw new InvalidJSONError(resp.status, json);
         }

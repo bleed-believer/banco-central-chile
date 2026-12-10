@@ -1,39 +1,122 @@
+import type { FetchResponse } from './interfaces/index.ts';
+
 import { FailedJSONResponseError, InvalidJSONError } from './errors/index.ts';
 import { describe, it } from 'node:test';
 import { APIFetch } from './api-fetch.ts';
 
+/**
+ * Builds a fake response whose body is encoded with the charset declared
+ * in "contentType" (ISO-8859-1 by default, like the real API).
+ */
+function fakeResponse(
+    body: unknown,
+    init?: { ok?: boolean; status?: number; contentType?: string | null; }
+): FetchResponse {
+    const contentType = init?.contentType === undefined
+    ?   'application/json; charset=ISO-8859-1'
+    :   init.contentType;
+
+    const text = JSON.stringify(body);
+    const bytes = /utf-8/i.test(contentType ?? '')
+    ?   new TextEncoder().encode(text)
+    :   new Uint8Array(Buffer.from(text, 'latin1'));
+
+    return {
+        ok: init?.ok ?? true,
+        status: init?.status ?? 200,
+        headers: {
+            get: (name: string) => name.toLowerCase() === 'content-type'
+            ?   contentType
+            :   null
+        },
+        arrayBuffer: () => Promise.resolve(bytes.buffer as ArrayBuffer)
+    };
+}
+
 describe('APIFetch', () => {
     it('Get valid JSON response', async (t: it.TestContext) => {
+        const urls: URL[] = [];
         const api = new APIFetch('caca', {
-            fetch: (url: URL) => Promise.resolve({
-                ok: true,
-                status: 200,
-                json: () => Promise.resolve({
+            fetch: (url: URL) => {
+                urls.push(url);
+                return Promise.resolve(fakeResponse({
                     Descripcion: 'jajaja',
-                    Codigo: 0,
-                    url
-                })
-            })
+                    Codigo: 0
+                }));
+            }
         });
 
-        const res = await api.fetch<{ url: URL; }>({ foo: 'bar', bak: 666 });
+        const res = await api.fetch({ foo: 'bar', bak: 666 });
         t.assert.strictEqual(res.Codigo, 0);
         t.assert.strictEqual(res.Descripcion, 'jajaja');
-        t.assert.strictEqual(res.url.searchParams.get('foo'),      'bar');
-        t.assert.strictEqual(res.url.searchParams.get('bak'),      '666');
-        t.assert.strictEqual(res.url.searchParams.get('token'),    'caca');
+        t.assert.strictEqual(urls[0].searchParams.get('foo'),      'bar');
+        t.assert.strictEqual(urls[0].searchParams.get('bak'),      '666');
+        t.assert.strictEqual(urls[0].searchParams.get('token'),    'caca');
+    });
+
+    it('Decode ISO-8859-1 response', async (t: it.TestContext) => {
+        const api = new APIFetch('caca', {
+            fetch: () => Promise.resolve(fakeResponse({
+                Codigo: 0,
+                Descripcion: 'Success',
+                title: 'Índice licitación año, Dólar'
+            }))
+        });
+
+        const res = await api.fetch<{ title: string; }>();
+        t.assert.strictEqual(res.title, 'Índice licitación año, Dólar');
+    });
+
+    it('Decode UTF-8 response', async (t: it.TestContext) => {
+        const api = new APIFetch('caca', {
+            fetch: () => Promise.resolve(fakeResponse({
+                Codigo: 0,
+                Descripcion: 'Success',
+                title: 'Índice licitación año, Dólar'
+            }, { contentType: 'application/json; charset="utf-8"' }))
+        });
+
+        const res = await api.fetch<{ title: string; }>();
+        t.assert.strictEqual(res.title, 'Índice licitación año, Dólar');
+    });
+
+    it('Decode as ISO-8859-1 without charset', async (t: it.TestContext) => {
+        const api = new APIFetch('caca', {
+            fetch: () => Promise.resolve(fakeResponse({
+                Codigo: 0,
+                Descripcion: 'Success',
+                title: 'licitación'
+            }, { contentType: null }))
+        });
+
+        const res = await api.fetch<{ title: string; }>();
+        t.assert.strictEqual(res.title, 'licitación');
+    });
+
+    it('Call the global fetch with "globalThis" as "this"', async (t: it.TestContext) => {
+        t.mock.method(globalThis, 'fetch', function (this: unknown) {
+            // Browsers throw this error when "this" isn't "globalThis".
+            if (this !== globalThis) {
+                throw new TypeError('Illegal invocation');
+            }
+
+            return Promise.resolve(fakeResponse({
+                Codigo: 0,
+                Descripcion: 'Success'
+            }));
+        });
+
+        const api = new APIFetch('caca');
+        const res = await api.fetch();
+        t.assert.strictEqual(res.Descripcion, 'Success');
     });
 
     it('Get failed error response', async (t: it.TestContext) => {
         const api = new APIFetch('caca', {
-            fetch: () => Promise.resolve({
-                ok: true,
-                status: 200,
-                json: () => Promise.resolve({
-                    Codigo: -1,
-                    Descripcion: 'joder chaval'
-                })
-            })
+            fetch: () => Promise.resolve(fakeResponse({
+                Codigo: -1,
+                Descripcion: 'joder chaval'
+            }))
         });
 
         try {
@@ -48,14 +131,10 @@ describe('APIFetch', () => {
 
     it('Get invalid JSON error', async (t: it.TestContext) => {
         const api = new APIFetch('caca', {
-            fetch: () => Promise.resolve({
-                ok: true,
-                status: 200,
-                json: () => Promise.resolve({
-                    caca: true,
-                    ñee: 'jaja'
-                })
-            })
+            fetch: () => Promise.resolve(fakeResponse({
+                caca: true,
+                ñee: 'jaja'
+            }))
         });
 
         try {
@@ -67,23 +146,20 @@ describe('APIFetch', () => {
     });
 
     it('Multiple calls', async (t: it.TestContext) => {
+        const urls: string[] = [];
         const api = new APIFetch('caca', {
-            fetch: (url: URL) => Promise.resolve({
-                ok: true,
-                status: 200,
-                json: () => Promise.resolve({
+            fetch: (url: URL) => {
+                urls.push(url.href);
+                return Promise.resolve(fakeResponse({
                     Descripcion: 'loaded',
-                    Codigo: 0,
-                    url
-                })
-            })
+                    Codigo: 0
+                }));
+            }
         });
 
-        const urls = [
-            await api.fetch<{ url: URL; }>({ foo: 'bar' }).then(x => x.url.href),
-            await api.fetch<{ url: URL; }>({ bak: 'baz' }).then(x => x.url.href),
-            await api.fetch<{ url: URL; }>({ ñee:  666  }).then(x => x.url.href),
-        ];
+        await api.fetch({ foo: 'bar' });
+        await api.fetch({ bak: 'baz' });
+        await api.fetch({ ñee:  666  });
 
         t.assert.deepStrictEqual(urls, [
             'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&foo=bar',
