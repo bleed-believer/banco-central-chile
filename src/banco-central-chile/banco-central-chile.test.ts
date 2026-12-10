@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 describe('BancoCentralChile', async () => {
     it('BancoCentralChile.searchSeries', async (t: it.TestContext) => {
-        const bcc = new BancoCentralChile('caca', {
+        const bcc = new BancoCentralChile('caca', undefined, {
             apiFetchConstructor: class {
                 fetch = () => Promise.resolve({
                     Codigo: 0,
@@ -60,7 +60,7 @@ describe('BancoCentralChile', async () => {
     });
 
     it('BancoCentralChile.getSeries', async (t: it.TestContext) => {
-        const bcc = new BancoCentralChile('caca', {
+        const bcc = new BancoCentralChile('caca', undefined, {
             apiFetchConstructor: class {
                 fetch = () => Promise.resolve({
                     Codigo: 0,
@@ -108,5 +108,22 @@ describe('BancoCentralChile', async () => {
                  }
             ]
         });
+    });
+
+    it('Pass the base URL to the APIFetch constructor', async (t: it.TestContext) => {
+        const args: unknown[][] = [];
+        new BancoCentralChile('caca', 'https://proxy.example.com/bcch', {
+            apiFetchConstructor: class {
+                constructor(...ctorArgs: unknown[]) {
+                    args.push(ctorArgs);
+                }
+
+                fetch = () => Promise.reject(new Error('Not called'));
+            }
+        });
+
+        t.assert.deepStrictEqual(args, [
+            [ 'caca', 'https://proxy.example.com/bcch' ]
+        ]);
     });
 });

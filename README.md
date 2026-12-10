@@ -30,7 +30,8 @@ It has no runtime dependencies. What it handles for you:
 
 - **An API key.** Register on the [API page](https://si3.bcentral.cl/Siete/es/Siete/API)
   of the Banco Central de Chile. The key is the `token` the API asks for.
-- **A runtime with a global `fetch`**, such as Node.js 20+ or a modern browser.
+- **A server-side runtime with a global `fetch`**, such as Node.js 20+. The
+  library is meant for the backend: see [Browsers](#browsers).
 - **ESM.** The package is only published as an ES module.
 
 ## Installation
@@ -157,6 +158,34 @@ try {
 
 The API allows at most **5 requests per second** per account. The library does
 not throttle requests for you: if you fire many in parallel, queue them yourself.
+
+## Browsers
+
+The library is meant to run on the backend. Calling the API from a web page is not
+supported, for two reasons:
+
+- **The API key would be public.** It travels in the query string of every request,
+  so anyone can read it in the browser's developer tools and use your account's
+  rate limit from anywhere.
+- **The API does not send CORS headers**, so the browser blocks its responses anyway.
+
+If your frontend needs the data, call the library from your own server and expose
+only the endpoints your site uses.
+
+### Custom base URL
+
+The second argument of the constructor, `baseURL`, changes where the requests go,
+for example to a proxy between your server and the API. It takes a `string` or a
+`URL`, and defaults to `https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx`.
+
+```ts
+const bcc = new BancoCentralChile('your-api-key', 'https://proxy.internal/bcch');
+```
+
+The library sends a `GET` to `baseURL` with every parameter in the query string,
+including `token`. The proxy has to forward the query string unchanged, and return
+the API's body and `content-type` header as they are, since the charset comes from
+that header.
 
 ## Development
 

@@ -9,10 +9,10 @@ export class BancoCentralChile {
     #dateConverter: DateConverterObject;
     #apiFetch: APIFetchObject;
 
-    constructor(apiKey: string, inject?: BancoCentralChileInject) {
+    constructor(apiKey: string, baseURL?: string | URL, inject?: BancoCentralChileInject) {
         this.#apiFetch = inject?.apiFetchConstructor
-        ?   new inject.apiFetchConstructor(apiKey)
-        :   new APIFetch(apiKey);
+        ?   new inject.apiFetchConstructor(apiKey, baseURL)
+        :   new APIFetch(apiKey, baseURL);
 
         this.#dateConverter = inject?.dateConverter
         ?   inject?.dateConverter

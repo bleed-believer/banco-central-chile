@@ -1,7 +1,7 @@
 {
   "name": "@bleed-believer/banco-central-chile",
   "version": "0.0.0",
-  "description": "Typed client for the Banco Central de Chile's statistics API (BDE), for Node.js and browsers.",
+  "description": "Typed client for the Banco Central de Chile's statistics API (BDE), for Node.js and other server-side runtimes.",
   "keywords": [
     "banco-central",
     "chile",
@@ -11,8 +11,7 @@
     "uf",
     "tpm",
     "series",
-    "economy",
-    "browser"
+    "economy"
   ],
   "license": "MIT",
   "author": "sleep-written",

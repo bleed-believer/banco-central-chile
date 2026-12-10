@@ -36,7 +36,7 @@ function fakeResponse(
 describe('APIFetch', () => {
     it('Get valid JSON response', async (t: it.TestContext) => {
         const urls: URL[] = [];
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: (url: URL) => {
                 urls.push(url);
                 return Promise.resolve(fakeResponse({
@@ -55,7 +55,7 @@ describe('APIFetch', () => {
     });
 
     it('Decode ISO-8859-1 response', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: () => Promise.resolve(fakeResponse({
                 Codigo: 0,
                 Descripcion: 'Success',
@@ -68,7 +68,7 @@ describe('APIFetch', () => {
     });
 
     it('Decode UTF-8 response', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: () => Promise.resolve(fakeResponse({
                 Codigo: 0,
                 Descripcion: 'Success',
@@ -81,7 +81,7 @@ describe('APIFetch', () => {
     });
 
     it('Decode as ISO-8859-1 without charset', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: () => Promise.resolve(fakeResponse({
                 Codigo: 0,
                 Descripcion: 'Success',
@@ -112,7 +112,7 @@ describe('APIFetch', () => {
     });
 
     it('Get failed error response', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: () => Promise.resolve(fakeResponse({
                 Codigo: -1,
                 Descripcion: 'joder chaval'
@@ -130,7 +130,7 @@ describe('APIFetch', () => {
     });
 
     it('Get invalid JSON error', async (t: it.TestContext) => {
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: () => Promise.resolve(fakeResponse({
                 caca: true,
                 ñee: 'jaja'
@@ -147,7 +147,7 @@ describe('APIFetch', () => {
 
     it('Multiple calls', async (t: it.TestContext) => {
         const urls: string[] = [];
-        const api = new APIFetch('caca', {
+        const api = new APIFetch('caca', undefined, {
             fetch: (url: URL) => {
                 urls.push(url.href);
                 return Promise.resolve(fakeResponse({
@@ -166,5 +166,47 @@ describe('APIFetch', () => {
             'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&bak=baz',
             'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&%C3%B1ee=666'
         ]);
+    });
+
+    it('Use a custom base URL as string', async (t: it.TestContext) => {
+        const urls: string[] = [];
+        const api = new APIFetch('caca', 'https://proxy.example.com/bcch', {
+            fetch: (url: URL) => {
+                urls.push(url.href);
+                return Promise.resolve(fakeResponse({
+                    Descripcion: 'loaded',
+                    Codigo: 0
+                }));
+            }
+        });
+
+        await api.fetch({ foo: 'bar' });
+        t.assert.deepStrictEqual(urls, [
+            'https://proxy.example.com/bcch?token=caca&foo=bar'
+        ]);
+    });
+
+    it('Use a custom base URL as URL without changing it', async (t: it.TestContext) => {
+        const urls: string[] = [];
+        const baseURL = new URL('https://proxy.example.com/bcch');
+        const api = new APIFetch('caca', baseURL, {
+            fetch: (url: URL) => {
+                urls.push(url.href);
+                return Promise.resolve(fakeResponse({
+                    Descripcion: 'loaded',
+                    Codigo: 0
+                }));
+            }
+        });
+
+        await api.fetch({ foo: 'bar' });
+        baseURL.pathname = '/changed';
+        await api.fetch({ bak: 'baz' });
+
+        t.assert.deepStrictEqual(urls, [
+            'https://proxy.example.com/bcch?token=caca&foo=bar',
+            'https://proxy.example.com/bcch?token=caca&bak=baz'
+        ]);
+        t.assert.strictEqual(baseURL.searchParams.has('token'), false);
     });
 });
