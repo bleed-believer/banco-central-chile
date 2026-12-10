@@ -1,10 +1,7 @@
-import { describe, it } from 'node:test';
 import { BancoCentralChile } from './banco-central-chile.ts';
-import { env } from '../env.ts';
+import { describe, it } from 'node:test';
 
 describe('BancoCentralChile', async () => {
-    const apiKey = env.get('apiKey');
-
     it('BancoCentralChile.searchSeries', async (t: it.TestContext) => {
         const bcc = new BancoCentralChile('caca', {
             apiFetchConstructor: class {

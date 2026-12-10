@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@bleed-believer/cli": "^1.1.0",
-    "@bleed-believer/env": "^0.0.0",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }

@@ -1,4 +1,4 @@
-import { JSONResponse } from './json-response.ts';
+import type { JSONResponse } from './json-response.ts';
 
 export interface FetchResponse<T extends Record<string, any>> {
     ok: boolean;

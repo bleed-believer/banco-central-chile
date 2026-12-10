@@ -1,4 +1,4 @@
-import { SeriesObservation } from './series-observation.ts';
+import type { SeriesObservation } from './series-observation.ts';
 
 export interface Series {
     seriesId: string;

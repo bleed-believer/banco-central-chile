@@ -1,5 +1,5 @@
+import type { APIFetchInject, JSONResponse } from './interfaces/index.ts';
 import { InvalidJSONError, FailedJSONResponseError } from './errors/index.ts';
-import { APIFetchInject, JSONResponse } from './interfaces/index.ts';
 
 export class APIFetch {
     #injected: Required<APIFetchInject>;

@@ -1,4 +1,4 @@
-import { FetchResponse } from './fetch-response.ts';
+import type { FetchResponse } from './fetch-response.ts';
 
 export interface APIFetchInject {
     fetch?(
