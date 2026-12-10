@@ -4,5 +4,7 @@ export type {
     Series,
     SeriesInfo,
     SeriesObservation,
-    SearchSeriesFrequency
+    SearchSeriesFrequency,
+    GetSeriesOptions,
+    RequestOptions
 } from './interfaces/index.ts';

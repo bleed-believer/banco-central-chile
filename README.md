@@ -54,10 +54,11 @@ const tpm = await bcc.getSeries('F022.TPM.TIN.D001.NO.Z.D', {
 });
 ```
 
-| Option | Type   | Description                                         |
-|--------|--------|-----------------------------------------------------|
-| `from` | `Date` | First day of the range, included. _(optional)_      |
-| `to`   | `Date` | Last day of the range, included. _(optional)_       |
+| Option   | Type          | Description                                                     |
+|----------|---------------|-----------------------------------------------------------------|
+| `from`   | `Date`        | First day of the range, included. _(optional)_                  |
+| `to`     | `Date`        | Last day of the range, included. _(optional)_                   |
+| `signal` | `AbortSignal` | Aborts the request, see [Timeouts](#timeouts). _(optional)_     |
 
 Without `from` and `to`, the API returns the whole series: more than 16,000
 observations for the daily _dólar observado_. Pass a range when you can.
@@ -91,7 +92,7 @@ const values = dolar.observations
 
 A range in the future gives an empty `observations` array, not an error.
 
-### `searchSeries(frequency)`
+### `searchSeries(frequency, options?)`
 
 Lists every series available at a frequency. Use it to find the `seriesId` you
 need.
@@ -102,6 +103,7 @@ const dolar = daily.find(x => x.spanishTitle.includes('Dólar observado'));
 ```
 
 `frequency` is one of `'DAILY'`, `'MONTHLY'`, `'QUARTERLY'` or `'ANNUAL'`.
+`options` only takes `signal`, as in [`getSeries`](#getseriesseriesid-options).
 It resolves with an array of `SeriesInfo`:
 
 ```ts
@@ -116,6 +118,28 @@ interface SeriesInfo {
     updatedAt:        Date;
 }
 ```
+
+### Timeouts
+
+The library sets no timeout of its own. If the API stops answering, the request
+waits until the runtime gives up: about 5 minutes in Node.js. Pass a `signal` to
+put a limit, or to cancel a request yourself:
+
+```ts
+// Gives up after 10 seconds.
+const tpm = await bcc.getSeries('F022.TPM.TIN.D001.NO.Z.D', {
+    signal: AbortSignal.timeout(10_000)
+});
+
+// Cancels on demand.
+const controller = new AbortController();
+const daily = bcc.searchSeries('DAILY', { signal: controller.signal });
+controller.abort();
+```
+
+When the signal aborts, the method rejects with
+[`RequestAbortedError`](#errors), whether the response had not arrived yet or the
+body was still being read.
 
 ### Dates and time zones
 
@@ -152,6 +176,7 @@ try {
 | Class                     | When                                                              | Properties                  |
 |---------------------------|-------------------------------------------------------------------|-----------------------------|
 | `RequestFailedError`      | The request got no response, or its body could not be read.      | `cause`                     |
+| `RequestAbortedError`     | The `signal` passed to the method aborted.                        | `cause`                     |
 | `NonJSONResponseError`    | The body is not JSON, e.g. an HTML error page.                    | `status`, `body`, `cause`   |
 | `InvalidJSONError`        | The body is JSON, but not the shape the API answers with.         | `status`, `received`        |
 | `FailedJSONResponseError` | The API answered with an error.                                   | `code`, `status`            |
@@ -161,6 +186,13 @@ try {
   connection, reset socket), or the connection dropped while reading the body. The
   original error is in `cause`. The message never includes the request URL, since
   it carries the API key.
+
+- **`RequestAbortedError`**: the `signal` passed to `getSeries` or `searchSeries`
+  aborted. `cause` holds the signal's `reason`: a `DOMException` named
+  `TimeoutError` for `AbortSignal.timeout()`, which the message also mentions, or
+  whatever was passed to `controller.abort()`. It does not extend
+  `RequestFailedError`, so code that retries failed requests does not retry the
+  ones you cancelled.
 
 - **`NonJSONResponseError`**: the body could not be parsed as JSON. This usually
   means the response came from something other than the API: an HTML error page

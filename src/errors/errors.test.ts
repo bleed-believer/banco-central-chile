@@ -1,5 +1,5 @@
 import { BancoCentralChileError, FailedJSONResponseError, InvalidDateError } from './index.ts';
-import { InvalidJSONError, NonJSONResponseError, RequestFailedError } from './index.ts';
+import { InvalidJSONError, NonJSONResponseError, RequestAbortedError, RequestFailedError } from './index.ts';
 import { describe, it } from 'node:test';
 import { truncate } from './truncate.ts';
 import { inspect } from 'node:util';
@@ -8,6 +8,7 @@ describe('Errors', () => {
     const errors: [ string, Error ][] = [
         [ 'BancoCentralChileError',     new BancoCentralChileError('foo') ],
         [ 'RequestFailedError',         new RequestFailedError() ],
+        [ 'RequestAbortedError',        new RequestAbortedError() ],
         [ 'NonJSONResponseError',       new NonJSONResponseError(500, '<html>') ],
         [ 'InvalidJSONError',           new InvalidJSONError(200, {}) ],
         [ 'FailedJSONResponseError',    new FailedJSONResponseError(-1, 'foo', 200) ],
@@ -55,6 +56,7 @@ describe('Errors', () => {
         const cause = new Error('cause');
         t.assert.strictEqual(new BancoCentralChileError('foo', { cause }).cause,           cause);
         t.assert.strictEqual(new RequestFailedError({ cause }).cause,                      cause);
+        t.assert.strictEqual(new RequestAbortedError({ cause }).cause,                     cause);
         t.assert.strictEqual(new NonJSONResponseError(500, '', { cause }).cause,           cause);
         t.assert.strictEqual(new InvalidJSONError(200, {}, undefined, { cause }).cause,    cause);
         t.assert.strictEqual(new FailedJSONResponseError(-1, 'foo', 200, { cause }).cause, cause);

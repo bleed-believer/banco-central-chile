@@ -1,6 +1,6 @@
 import type { BancoCentralChileInject, APIFetchObject, DateConverterObject } from './interfaces/index.ts';
 import type { SearchSeriesFrequency, SeriesInfo, SearchSeriesResponse } from './interfaces/index.ts';
-import type { Series, GetSeriesResponse } from './interfaces/index.ts';
+import type { Series, GetSeriesOptions, GetSeriesResponse, RequestOptions } from './interfaces/index.ts';
 
 import { DateConverter } from '../date-converter/date-converter.ts';
 import { InvalidDateError, InvalidJSONError } from '../errors/index.ts';
@@ -40,11 +40,11 @@ export class BancoCentralChile {
         return this.#dateConverter.toString(value);
     }
 
-    async searchSeries(frequency: SearchSeriesFrequency): Promise<SeriesInfo[]> {
+    async searchSeries(frequency: SearchSeriesFrequency, options?: RequestOptions): Promise<SeriesInfo[]> {
         const json = await this.#apiFetch.fetch<SearchSeriesResponse>({
             function: 'SearchSeries',
             frequency
-        });
+        }, { signal: options?.signal });
 
         if (!Array.isArray(json?.SeriesInfos)) {
             throw new InvalidJSONError(null, json, '{"SeriesInfos": object[]}');
@@ -63,19 +63,13 @@ export class BancoCentralChile {
         }));
     }
 
-    async getSeries(
-        seriesId: string,
-        options?: {
-            from?: Date;
-            to?: Date;
-        }
-    ): Promise<Series> {
+    async getSeries(seriesId: string, options?: GetSeriesOptions): Promise<Series> {
         const json = await this.#apiFetch.fetch<GetSeriesResponse>({
             timeseries: seriesId,
             function: 'GetSeries',
             firstdate: this.#toDateParam('from', options?.from),
             lastdate: this.#toDateParam('to', options?.to),
-        });
+        }, { signal: options?.signal });
 
         if (
             typeof json?.Series !== 'object' ||

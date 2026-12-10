@@ -127,6 +127,30 @@ describe('BancoCentralChile', async () => {
         });
     });
 
+    it('Pass the signal to APIFetch', async (t: it.TestContext) => {
+        const signals: (AbortSignal | undefined)[] = [];
+        const bcc = new BancoCentralChile('caca', undefined, {
+            apiFetchConstructor: class {
+                fetch = (opts: Record<string, any>, init?: { signal?: AbortSignal; }) => {
+                    signals.push(init?.signal);
+                    return Promise.resolve({
+                        Codigo: 0,
+                        Descripcion: 'Success',
+                        SeriesInfos: [],
+                        Series: { seriesId: 'foo', descripEsp: 'foo', descripIng: 'foo', Obs: [] }
+                    } as any);
+                };
+            }
+        });
+
+        const { signal } = new AbortController();
+        await bcc.getSeries('foo', { signal });
+        await bcc.searchSeries('DAILY', { signal });
+        await bcc.getSeries('foo');
+        await bcc.searchSeries('DAILY');
+        t.assert.deepStrictEqual(signals, [ signal, signal, undefined, undefined ]);
+    });
+
     it('Pass the base URL to the APIFetch constructor', async (t: it.TestContext) => {
         const args: unknown[][] = [];
         new BancoCentralChile('caca', 'https://proxy.example.com/bcch', {

@@ -1,7 +1,7 @@
 import type { APIFetchInject, FetchResponse, JSONResponse } from './interfaces/index.ts';
 
 import { FailedJSONResponseError, InvalidJSONError } from '../errors/index.ts';
-import { NonJSONResponseError, RequestFailedError } from '../errors/index.ts';
+import { NonJSONResponseError, RequestAbortedError, RequestFailedError } from '../errors/index.ts';
 
 // The charset the API declares in its "content-type" header.
 const DEFAULT_CHARSET = 'iso-8859-1';
@@ -34,7 +34,10 @@ export class APIFetch {
         }
     }
 
-    async fetch<T extends Record<string, any>>(options?: Record<string, any>): Promise<JSONResponse<T>> {
+    async fetch<T extends Record<string, any>>(
+        options?: Record<string, any>,
+        init?: { signal?: AbortSignal; }
+    ): Promise<JSONResponse<T>> {
         const url = new URL(this.#url);
         for (const [ key, value ] of Object.entries(options ?? {})) {
             switch (true) {
@@ -52,10 +55,17 @@ export class APIFetch {
 
         let resp: FetchResponse;
         let body: ArrayBuffer;
+        const signal = init?.signal;
         try {
-            resp = await this.#injected.fetch(url);
+            resp = await this.#injected.fetch(url, { signal });
             body = await resp.arrayBuffer();
         } catch (cause) {
+            // fetch rejects with "signal.reason" when the signal aborts,
+            // whether before the response arrives or while reading the body.
+            if (signal?.aborted) {
+                throw new RequestAbortedError({ cause: signal.reason });
+            }
+
             throw new RequestFailedError({ cause });
         }
 

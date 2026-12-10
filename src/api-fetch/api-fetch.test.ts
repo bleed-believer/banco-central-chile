@@ -1,7 +1,9 @@
 import type { FetchResponse } from './interfaces/index.ts';
+import type { AddressInfo } from 'node:net';
 
 import { BancoCentralChileError, FailedJSONResponseError, InvalidJSONError } from '../errors/index.ts';
-import { NonJSONResponseError, RequestFailedError } from '../errors/index.ts';
+import { NonJSONResponseError, RequestAbortedError, RequestFailedError } from '../errors/index.ts';
+import { createServer } from 'node:http';
 import { describe, it } from 'node:test';
 import { APIFetch } from './api-fetch.ts';
 
@@ -342,6 +344,129 @@ describe('APIFetch', () => {
                 return true;
             });
         });
+
+        it('Thrown when fetch fails while a signal is present but not aborted', async (t: it.TestContext) => {
+            const cause = new TypeError('fetch failed');
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.reject(cause)
+            });
+
+            await t.assert.rejects(api.fetch({}, { signal: new AbortController().signal }), (err: unknown) => {
+                t.assert.ok(err instanceof RequestFailedError);
+                t.assert.strictEqual(err.cause, cause);
+                return true;
+            });
+        });
+    });
+
+    describe('RequestAbortedError', () => {
+        /**
+         * A fetch that never answers, and rejects with "signal.reason"
+         * when the signal aborts, as the native fetch does.
+         */
+        function hangingFetch(url: URL, init: { signal?: AbortSignal; }): Promise<FetchResponse> {
+            return new Promise((_, reject) => {
+                init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+            });
+        }
+
+        it('Passes the signal to fetch', async (t: it.TestContext) => {
+            const signals: (AbortSignal | undefined)[] = [];
+            const api = new APIFetch('caca', undefined, {
+                fetch: (_: URL, init: { signal?: AbortSignal; }) => {
+                    signals.push(init.signal);
+                    return Promise.resolve(fakeResponse({ Codigo: 0, Descripcion: 'Success' }));
+                }
+            });
+
+            const { signal } = new AbortController();
+            await api.fetch({}, { signal });
+            await api.fetch();
+            t.assert.strictEqual(signals[0], signal);
+            t.assert.strictEqual(signals[1], undefined);
+        });
+
+        it('Thrown when the signal aborts before the response', async (t: it.TestContext) => {
+            const controller = new AbortController();
+            const api = new APIFetch('caca', undefined, { fetch: hangingFetch });
+
+            const promise = api.fetch({}, { signal: controller.signal });
+            controller.abort();
+            await t.assert.rejects(promise, (err: unknown) => {
+                t.assert.ok(err instanceof RequestAbortedError);
+                t.assert.ok(err instanceof BancoCentralChileError);
+                t.assert.ok(!(err instanceof RequestFailedError));
+                t.assert.strictEqual(err.cause, controller.signal.reason);
+                t.assert.strictEqual(err.message, 'The request to the API was aborted. See "cause" for details.');
+                return true;
+            });
+        });
+
+        it('Thrown when the signal is already aborted', async (t: it.TestContext) => {
+            const reason = new Error('cancelled by the caller');
+            const api = new APIFetch('caca', undefined, {
+                fetch: (_: URL, init: { signal?: AbortSignal; }) => Promise.reject(init.signal?.reason)
+            });
+
+            await t.assert.rejects(api.fetch({}, { signal: AbortSignal.abort(reason) }), (err: unknown) => {
+                t.assert.ok(err instanceof RequestAbortedError);
+                t.assert.strictEqual(err.cause, reason);
+                return true;
+            });
+        });
+
+        it('Says the request timed out with AbortSignal.timeout()', async (t: it.TestContext) => {
+            const api = new APIFetch('caca', undefined, { fetch: hangingFetch });
+
+            await t.assert.rejects(api.fetch({}, { signal: AbortSignal.timeout(10) }), (err: unknown) => {
+                t.assert.ok(err instanceof RequestAbortedError);
+                t.assert.strictEqual((err.cause as Error).name, 'TimeoutError');
+                t.assert.strictEqual(err.message, 'The request to the API timed out. See "cause" for details.');
+                return true;
+            });
+        });
+
+        it('Thrown when the signal aborts while reading the body', async (t: it.TestContext) => {
+            const controller = new AbortController();
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    arrayBuffer: () => {
+                        controller.abort();
+                        return Promise.reject(controller.signal.reason);
+                    }
+                })
+            });
+
+            await t.assert.rejects(api.fetch({}, { signal: controller.signal }), RequestAbortedError);
+        });
+
+        // Checks against the real fetch that it rejects when the signal
+        // aborts, both while waiting for the headers and for the body.
+        for (const stage of [ 'headers', 'body' ] as const) {
+            it(`Aborts the native fetch while waiting for the ${stage}`, async (t: it.TestContext) => {
+                const server = createServer((_, res) => {
+                    if (stage === 'body') {
+                        res.writeHead(200, { 'content-type': 'application/json' });
+                        res.write('{"Codigo": 0,');
+                    }
+                    // Never ends the response.
+                });
+
+                await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+                t.after(() => new Promise(resolve => server.close(resolve)));
+                t.after(() => server.closeAllConnections());
+
+                const { port } = server.address() as AddressInfo;
+                const api = new APIFetch('caca', `http://127.0.0.1:${port}/`);
+                await t.assert.rejects(api.fetch({}, { signal: AbortSignal.timeout(100) }), (err: unknown) => {
+                    t.assert.ok(err instanceof RequestAbortedError);
+                    t.assert.strictEqual((err.cause as Error).name, 'TimeoutError');
+                    return true;
+                });
+            });
+        }
     });
 
     it('Multiple calls', async (t: it.TestContext) => {
