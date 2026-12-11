@@ -8,9 +8,9 @@ export class FailedJSONResponseError extends BancoCentralChileError {
     override name = 'FailedJSONResponseError';
 
     readonly code: number;
-    readonly status: number | null;
+    readonly status: number;
 
-    constructor(code: number, message: string, status: number | null, options?: ErrorOptions) {
+    constructor(code: number, message: string, status: number, options?: ErrorOptions) {
         super(message, options);
         this.code = code;
         this.status = status;

@@ -9,11 +9,11 @@ const API_SHAPE = '{"Codigo": number; "Descripcion": string}';
 export class InvalidJSONError extends BancoCentralChileError {
     override name = 'InvalidJSONError';
 
-    readonly status: number | null;
+    readonly status: number;
     readonly received: unknown;
 
     constructor(
-        status: number | null,
+        status: number,
         received: unknown,
         expected: string = API_SHAPE,
         options?: ErrorOptions

@@ -11,7 +11,7 @@ import { APIFetch } from '../api-fetch/index.ts';
  * "keys" are strings. Checked before mapping, so a malformed item can't
  * escape as a "TypeError", or as an "InvalidDateError" for a missing date.
  */
-function assertItems(status: number | null, items: unknown[], path: string, keys: string[]): void {
+function assertItems(status: number, items: unknown[], path: string, keys: string[]): void {
     const shape = `{${keys.map(k => `"${k}": string`).join('; ')}}`;
     items.forEach((item, i) => {
         if (

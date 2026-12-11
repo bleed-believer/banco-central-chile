@@ -164,6 +164,11 @@ Every `Date` the library returns is midnight **in the local time zone** of the
 runtime: `01-10-2024` becomes `new Date(2024, 9, 1)`. In the same way, `from` and
 `to` are read with the local `getFullYear()`, `getMonth()` and `getDate()`.
 
+The exception is a day on which midnight doesn't exist. In `America/Santiago`,
+daylight saving time currently starts at 00:00 on the first Sunday of September, so
+`07-09-2025` becomes 01:00 of that day. The day is still right: `getDate()` gives
+`7`, and passing that `Date` back as `from` or `to` sends `2025-09-07`.
+
 Build the dates you pass with `new Date(year, monthIndex, day)`, not from an ISO
 string such as `new Date('2024-10-01')`: that one is UTC midnight, which is the
 day before in Chile.
@@ -289,8 +294,9 @@ that header.
 
 ```sh
 npm install
-npm test        # Unit tests, with a mocked API.
-npm run build   # Builds into ./dist.
+npm test            # Unit tests, with a mocked API.
+npm run typecheck   # Checks the types of the sources and the tests.
+npm run build       # Builds into ./dist.
 ```
 
 ### End-to-end tests

@@ -8,12 +8,12 @@ import { truncate } from './truncate.ts';
 export class NonJSONResponseError extends BancoCentralChileError {
     override name = 'NonJSONResponseError';
 
-    readonly status: number | null;
+    readonly status: number;
     readonly body: string;
 
-    constructor(status: number | null, body: string, options?: ErrorOptions) {
+    constructor(status: number, body: string, options?: ErrorOptions) {
         super(
-            `Expected a JSON response (HTTP ${status ?? 'unknown'}), received ${JSON.stringify(truncate(body))}`,
+            `Expected a JSON response (HTTP ${status}), received ${JSON.stringify(truncate(body))}`,
             options
         );
 

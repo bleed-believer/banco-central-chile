@@ -42,13 +42,14 @@
     "access": "public"
   },
   "scripts": {
-    "e2e": "clear; node --test \"./src/**/*.e2e.ts\"",
-    "test": "clear; node --test \"./src/**/*.test.ts\" --test-concurrency=1",
+    "e2e": "node --test \"./src/**/*.e2e.ts\"",
+    "test": "node --test \"./src/**/*.test.ts\" --test-concurrency=1",
+    "typecheck": "tsc --noEmit --project ./tsconfig.json",
     "build:cls": "rm -rf ./dist",
     "build:mts": "bleed build --config ./tsconfig.build.json",
     "build:dts": "tsc --project ./tsconfig.build.json",
     "build": "node --run build:cls && node --run build:mts && node --run build:dts",
-    "prepublishOnly": "node --run build"
+    "prepublishOnly": "node --run typecheck && node --run test && node --run build"
   },
   "devDependencies": {
     "@bleed-believer/cli": "^1.1.0",

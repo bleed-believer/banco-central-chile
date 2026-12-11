@@ -8,6 +8,6 @@ export type JSONResponse<T extends Record<string, any>> = T & {
  * callers that validate the JSON can report the status in their errors.
  */
 export interface APIFetchResult<T extends Record<string, any>> {
-    status: number | null;
+    status: number;
     json: JSONResponse<T>;
 }

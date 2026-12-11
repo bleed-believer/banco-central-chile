@@ -43,16 +43,9 @@ export class APIFetch {
     ): Promise<APIFetchResult<T>> {
         const url = new URL(this.#url);
         for (const [ key, value ] of Object.entries(options ?? {})) {
-            switch (true) {
-                case typeof value === 'string': {
-                    url.searchParams.set(key, value);
-                    break;
-                }
-
-                case typeof value?.toString === 'function': {
-                    url.searchParams.set(key, value.toString());
-                    break;
-                }
+            // "null" and "undefined" leave the parameter out of the URL.
+            if (value != null) {
+                url.searchParams.set(key, String(value));
             }
         }
 
@@ -95,7 +88,7 @@ export class APIFetch {
             // "Descripcion" is "Success" here, which alone would be misleading.
             throw new FailedJSONResponseError(
                 json.Codigo,
-                `The API answered with HTTP ${resp.status ?? 'unknown'}, but reported success (${JSON.stringify(json.Descripcion)}).`,
+                `The API answered with HTTP ${resp.status}, but reported success (${JSON.stringify(json.Descripcion)}).`,
                 resp.status
             );
         }

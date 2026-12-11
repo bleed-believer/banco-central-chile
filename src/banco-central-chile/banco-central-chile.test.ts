@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
  * Builds an "apiFetchConstructor" whose "fetch" resolves with "json" and
  * "status", and counts how many times it was called.
  */
-function fakeAPIFetch(json: unknown, status: number | null = 200) {
+function fakeAPIFetch(json: unknown, status: number = 200) {
     const calls = { count: 0 };
     const apiFetchConstructor = class {
         fetch = () => {

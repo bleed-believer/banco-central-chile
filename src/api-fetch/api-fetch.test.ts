@@ -69,8 +69,8 @@ describe('APIFetch', () => {
     });
 
     it('Return the HTTP status with the JSON', async (t: it.TestContext) => {
-        const statuses: (number | null)[] = [];
-        for (const status of [ 203, null ]) {
+        const statuses: number[] = [];
+        for (const status of [ 200, 203 ]) {
             const api = new APIFetch('caca', undefined, {
                 fetch: () => Promise.resolve({
                     ...fakeResponse({ Codigo: 0, Descripcion: 'Success' }),
@@ -81,7 +81,7 @@ describe('APIFetch', () => {
             statuses.push((await api.fetch()).status);
         }
 
-        t.assert.deepStrictEqual(statuses, [ 203, null ]);
+        t.assert.deepStrictEqual(statuses, [ 200, 203 ]);
     });
 
     it('Decode ISO-8859-1 response', async (t: it.TestContext) => {
@@ -383,7 +383,14 @@ describe('APIFetch', () => {
          */
         function hangingFetch(url: URL, init: { signal?: AbortSignal; }): Promise<FetchResponse> {
             return new Promise((_, reject) => {
-                init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+                // Holds the event loop open, as the socket of the native fetch
+                // does. The timer of "AbortSignal.timeout()" is unref'd, so
+                // without this Node.js 22 ends the run before it fires.
+                const keepAlive = setInterval(() => {}, 1_000);
+                init.signal?.addEventListener('abort', () => {
+                    clearInterval(keepAlive);
+                    reject(init.signal?.reason);
+                });
             });
         }
 
@@ -506,6 +513,21 @@ describe('APIFetch', () => {
             'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&foo=bar',
             'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&bak=baz',
             'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&%C3%B1ee=666'
+        ]);
+    });
+
+    it('Leave out null and undefined options', async (t: it.TestContext) => {
+        const urls: string[] = [];
+        const api = new APIFetch('caca', undefined, {
+            fetch: (url: URL) => {
+                urls.push(url.href);
+                return Promise.resolve(fakeResponse({ Descripcion: 'loaded', Codigo: 0 }));
+            }
+        });
+
+        await api.fetch({ foo: 'bar', bak: 666, a: null, b: undefined, c: '' });
+        t.assert.deepStrictEqual(urls, [
+            'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx?token=caca&foo=bar&bak=666&c='
         ]);
     });
 

@@ -64,13 +64,8 @@ describe('Errors', () => {
         t.assert.strictEqual(new InvalidDateError('foo', 'foo', { cause }).cause,          cause);
     });
 
-    it('Shows an unknown status in NonJSONResponseError', (t: it.TestContext) => {
-        const err = new NonJSONResponseError(null, 'foo');
-        t.assert.strictEqual(err.message, 'Expected a JSON response (HTTP unknown), received "foo"');
-    });
-
     it('Shows "undefined" in InvalidJSONError when nothing was received', (t: it.TestContext) => {
-        const err = new InvalidJSONError(null, undefined);
+        const err = new InvalidJSONError(200, undefined);
         t.assert.strictEqual(err.message, 'Expected {"Codigo": number; "Descripcion": string}, received undefined');
     });
 
