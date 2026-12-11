@@ -1,6 +1,8 @@
+import type { SearchSeriesFrequency } from './search-series.frequency.ts';
+
 export interface SeriesInfo {
     seriesId: string;
-    frequencyCode: string;
+    frequencyCode: SearchSeriesFrequency;
     spanishTitle: string;
     englishTitle: string;
     firstObservation: Date | null;

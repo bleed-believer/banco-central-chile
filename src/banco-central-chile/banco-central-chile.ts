@@ -86,8 +86,13 @@ export class BancoCentralChile {
             'firstObservation', 'lastObservation', 'updatedAt', 'createdAt'
         ]);
 
+        // Field by field instead of spreading "x": a field the API adds later
+        // would reach the result without being in "SeriesInfo".
         return json.SeriesInfos.map(x => ({
-            ...x,
+            seriesId: x.seriesId,
+            frequencyCode: x.frequencyCode,
+            spanishTitle: x.spanishTitle,
+            englishTitle: x.englishTitle,
             firstObservation: x.firstObservation !== 'ND'
             ?   this.#dateConverter.toDate(x.firstObservation)
             :   null,
@@ -118,10 +123,10 @@ export class BancoCentralChile {
         assertItems(status, json.Series.Obs, 'Series.Obs', [ 'indexDateString' ]);
 
         return {
-            seriesId:   json.Series.seriesId,
-            descripEsp:   json.Series.descripEsp,
-            descripIng:   json.Series.descripIng,
-            observations:   json.Series.Obs.map(x => ({
+            seriesId: json.Series.seriesId,
+            spanishTitle: json.Series.descripEsp,
+            englishTitle: json.Series.descripIng,
+            observations: json.Series.Obs.map(x => ({
                 status: x.statusCode,
                 value: x.value,
                 date: this.#dateConverter.toDate(x.indexDateString),

@@ -43,6 +43,21 @@ npm install @bleed-believer/banco-central-chile
 
 ## Usage
 
+### `new BancoCentralChile(apiKey, baseURL?)`
+
+```ts
+const bcc = new BancoCentralChile('your-api-key');
+```
+
+`apiKey` is your API key. If it is not a string, or is empty (e.g. an environment
+variable that is not set), the constructor throws
+[`InvalidAPIKeyError`](#errors) before any request is made. `baseURL` is
+optional: see [Custom base URL](#custom-base-url).
+
+The types of the options and results below are exported, so you can import them
+with `import type`: `Series`, `SeriesObservation`, `SeriesObservationStatus`,
+`SeriesInfo`, `SearchSeriesFrequency`, `GetSeriesOptions` and `RequestOptions`.
+
 ### `getSeries(seriesId, options?)`
 
 Gets the observations of one series.
@@ -68,14 +83,16 @@ It resolves with a `Series`:
 ```ts
 interface Series {
     seriesId:     string;
-    descripEsp:   string;   // Title in Spanish.
-    descripIng:   string;   // Title in English.
+    spanishTitle: string;
+    englishTitle: string;
     observations: SeriesObservation[];
 }
 
 interface SeriesObservation {
-    status: string;         // 'OK', or 'ND' when there is no data for that day.
-    value:  string;         // The value as text, e.g. '897.68'. 'NaN' when status is 'ND'.
+    // 'OK', or 'ND' when there is no data for that day. The API doesn't
+    // document the full list, so any other string is still accepted.
+    status: 'OK' | 'ND' | (string & {});
+    value:  string;   // The value as text, e.g. '897.68'. 'NaN' when status is 'ND'.
     date:   Date;
 }
 ```
@@ -109,10 +126,10 @@ It resolves with an array of `SeriesInfo`:
 ```ts
 interface SeriesInfo {
     seriesId:         string;
-    frequencyCode:    string;
+    frequencyCode:    'DAILY' | 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
     spanishTitle:     string;
     englishTitle:     string;
-    firstObservation: Date | null;   // null when the API has no date for it.
+    firstObservation: Date | null;   // null when the API sends 'ND': the series has no observations.
     lastObservation:  Date | null;
     createdAt:        Date;
     updatedAt:        Date;
@@ -205,8 +222,7 @@ try {
   or a successful response lacks the data of the method, such as `SeriesInfos` or
   `Series.Obs`, or one of their items is not an object with its dates as strings.
   `received` holds the parsed JSON, or the malformed item (the message says which
-  one, e.g. `SeriesInfos[3]`). `status` holds the HTTP status, or `null` when the
-  injected `fetch` gave none.
+  one, e.g. `SeriesInfos[3]`). `status` holds the HTTP status.
 
 - **`FailedJSONResponseError`**: `Codigo` is not `0`, or the HTTP status is not
   2xx. `code` is the API's error code, `message` its description and `status` the

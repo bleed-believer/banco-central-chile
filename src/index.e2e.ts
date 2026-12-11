@@ -89,7 +89,7 @@ describe('e2e BancoCentralChile', { skip: !apiKey && 'API_KEY is not defined' },
                 to: new Date(2021, 9, 15),
             });
 
-            t.assert.match(series.descripEsp, /Tasa de política monetaria/);
+            t.assert.match(series.spanishTitle, /Tasa de política monetaria/);
             t.assert.deepStrictEqual(series.observations.map(x => x.value), [ '1.5', '1.5', '2.75', '2.75' ]);
         });
 

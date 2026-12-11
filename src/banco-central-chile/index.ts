@@ -4,6 +4,7 @@ export type {
     Series,
     SeriesInfo,
     SeriesObservation,
+    SeriesObservationStatus,
     SearchSeriesFrequency,
     GetSeriesOptions,
     RequestOptions

@@ -28,17 +28,19 @@ describe('BancoCentralChile', async () => {
                     SeriesInfos: [
                         {
                             seriesId:           'foo',
-                            frequencyCode:      'foo',
+                            frequencyCode:      'DAILY',
                             spanishTitle:       'foo',
                             englishTitle:       'foo',
                             firstObservation:   '15-12-2026',
                             lastObservation:    '15-12-2026',
                             createdAt:          '15-12-2026',
                             updatedAt:          '15-12-2026',
+                            // Not in "SeriesInfo": left out of the result.
+                            unknownField:       'foo',
                         },
                         {
                             seriesId:           'bar',
-                            frequencyCode:      'bar',
+                            frequencyCode:      'MONTHLY',
                             spanishTitle:       'bar',
                             englishTitle:       'bar',
                             firstObservation:   'ND',
@@ -55,7 +57,7 @@ describe('BancoCentralChile', async () => {
         t.assert.deepStrictEqual(resp, [
             {
                 seriesId:           'foo',
-                frequencyCode:      'foo',
+                frequencyCode:      'DAILY',
                 spanishTitle:       'foo',
                 englishTitle:       'foo',
                 firstObservation:   new Date(2026, 11, 15),
@@ -65,7 +67,7 @@ describe('BancoCentralChile', async () => {
             },
             {
                 seriesId:           'bar',
-                frequencyCode:      'bar',
+                frequencyCode:      'MONTHLY',
                 spanishTitle:       'bar',
                 englishTitle:       'bar',
                 firstObservation:   null,
@@ -110,8 +112,8 @@ describe('BancoCentralChile', async () => {
 
         t.assert.deepStrictEqual(res, {
             seriesId: 'JODER-CHAVAL',
-            descripEsp: "LA GLOIRE DES PERES DE L'HOMME, DES FAUSSAIRES QUI INJECTENT LE SANG DES SAINTS",
-            descripIng: 'The glory of the fathers of man; forgers who inject the blood of saints',
+            spanishTitle: "LA GLOIRE DES PERES DE L'HOMME, DES FAUSSAIRES QUI INJECTENT LE SANG DES SAINTS",
+            englishTitle: 'The glory of the fathers of man; forgers who inject the blood of saints',
             observations: [
                 {
                     status: 'OK',

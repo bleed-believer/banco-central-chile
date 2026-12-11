@@ -12,5 +12,5 @@ export type { SearchSeriesFrequency } from './search-series.frequency.ts';
 
 export type { Series } from './series.ts';
 export type { GetSeriesOptions } from './get-series.options.ts';
-export type { SeriesObservation } from './series-observation.ts';
+export type { SeriesObservation, SeriesObservationStatus } from './series-observation.ts';
 export type { GetSeriesResponse } from './get-series.response.ts';
