@@ -6,6 +6,7 @@
         "src/env.ts"
     ],
     "compilerOptions": {
-        "sourceMap": false
+        "sourceMap": false,
+        "stripInternal": true
     }
 }

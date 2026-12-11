@@ -1,5 +1,8 @@
+/** @internal */
 export type { APIFetchObject } from './api-fetch.object.ts';
+/** @internal */
 export type { DateConverterObject } from './date-converter.object.ts';
+/** @internal */
 export type { BancoCentralChileInject } from './banco-central-chile.inject.ts';
 export type { RequestOptions } from './request.options.ts';
 

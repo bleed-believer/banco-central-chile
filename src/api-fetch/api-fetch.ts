@@ -10,6 +10,9 @@ export class APIFetch {
     #injected: Required<APIFetchInject>;
     #url: URL;
 
+    constructor(apiKey: string, baseURL?: string | URL);
+    /** @internal Only for the library's tests: replaces "fetch". */
+    constructor(apiKey: string, baseURL: string | URL | undefined, inject: APIFetchInject);
     constructor(apiKey: string, baseURL?: string | URL, inject?: APIFetchInject) {
         this.#url = new URL(baseURL ?? 'https://si3.bcentral.cl/SieteRestWS/SieteRestWS.ashx');
         this.#url.searchParams.set('token', apiKey);

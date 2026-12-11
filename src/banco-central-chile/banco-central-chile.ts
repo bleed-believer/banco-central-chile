@@ -28,6 +28,12 @@ export class BancoCentralChile {
     #dateConverter: DateConverterObject;
     #apiFetch: APIFetchObject;
 
+    constructor(apiKey: string, baseURL?: string | URL);
+    /**
+     * @internal Only for the library's tests: replaces the HTTP client and the
+     * date converter. Left out of the published types by "stripInternal".
+     */
+    constructor(apiKey: string, baseURL: string | URL | undefined, inject: BancoCentralChileInject);
     constructor(apiKey: string, baseURL?: string | URL, inject?: BancoCentralChileInject) {
         // Whitespace only counts as empty. A key with spaces around it is
         // sent as it is: trimming it would hide the mistake.
