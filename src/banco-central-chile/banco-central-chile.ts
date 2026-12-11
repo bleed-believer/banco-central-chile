@@ -6,6 +6,24 @@ import { DateConverter } from '../date-converter/date-converter.ts';
 import { InvalidDateError, InvalidJSONError } from '../errors/index.ts';
 import { APIFetch } from '../api-fetch/index.ts';
 
+/**
+ * Throws "InvalidJSONError" unless every item of "items" is an object whose
+ * "keys" are strings. Checked before mapping, so a malformed item can't
+ * escape as a "TypeError", or as an "InvalidDateError" for a missing date.
+ */
+function assertItems(status: number | null, items: unknown[], path: string, keys: string[]): void {
+    const shape = `{${keys.map(k => `"${k}": string`).join('; ')}}`;
+    items.forEach((item, i) => {
+        if (
+            typeof item !== 'object' ||
+            item === null ||
+            keys.some(k => typeof (item as Record<string, unknown>)[k] !== 'string')
+        ) {
+            throw new InvalidJSONError(status, item, `${path}[${i}] as ${shape}`);
+        }
+    });
+}
+
 export class BancoCentralChile {
     #dateConverter: DateConverterObject;
     #apiFetch: APIFetchObject;
@@ -41,14 +59,20 @@ export class BancoCentralChile {
     }
 
     async searchSeries(frequency: SearchSeriesFrequency, options?: RequestOptions): Promise<SeriesInfo[]> {
-        const json = await this.#apiFetch.fetch<SearchSeriesResponse>({
+        const { status, json } = await this.#apiFetch.fetch<SearchSeriesResponse>({
             function: 'SearchSeries',
             frequency
         }, { signal: options?.signal });
 
         if (!Array.isArray(json?.SeriesInfos)) {
-            throw new InvalidJSONError(null, json, '{"SeriesInfos": object[]}');
+            throw new InvalidJSONError(status, json, '{"SeriesInfos": object[]}');
         }
+
+        // "firstObservation" and "lastObservation" are "ND" when the series
+        // has no observations: a valid value, which becomes "null".
+        assertItems(status, json.SeriesInfos, 'SeriesInfos', [
+            'firstObservation', 'lastObservation', 'updatedAt', 'createdAt'
+        ]);
 
         return json.SeriesInfos.map(x => ({
             ...x,
@@ -64,7 +88,7 @@ export class BancoCentralChile {
     }
 
     async getSeries(seriesId: string, options?: GetSeriesOptions): Promise<Series> {
-        const json = await this.#apiFetch.fetch<GetSeriesResponse>({
+        const { status, json } = await this.#apiFetch.fetch<GetSeriesResponse>({
             timeseries: seriesId,
             function: 'GetSeries',
             firstdate: this.#toDateParam('from', options?.from),
@@ -76,8 +100,10 @@ export class BancoCentralChile {
             json.Series === null ||
             !Array.isArray(json.Series.Obs)
         ) {
-            throw new InvalidJSONError(null, json, '{"Series": {"Obs": object[]}}');
+            throw new InvalidJSONError(status, json, '{"Series": {"Obs": object[]}}');
         }
+
+        assertItems(status, json.Series.Obs, 'Series.Obs', [ 'indexDateString' ]);
 
         return {
             seriesId:   json.Series.seriesId,

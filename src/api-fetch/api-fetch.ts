@@ -1,4 +1,4 @@
-import type { APIFetchInject, FetchResponse, JSONResponse } from './interfaces/index.ts';
+import type { APIFetchInject, APIFetchResult, FetchResponse } from './interfaces/index.ts';
 
 import { FailedJSONResponseError, InvalidJSONError } from '../errors/index.ts';
 import { NonJSONResponseError, RequestAbortedError, RequestFailedError } from '../errors/index.ts';
@@ -37,7 +37,7 @@ export class APIFetch {
     async fetch<T extends Record<string, any>>(
         options?: Record<string, any>,
         init?: { signal?: AbortSignal; }
-    ): Promise<JSONResponse<T>> {
+    ): Promise<APIFetchResult<T>> {
         const url = new URL(this.#url);
         for (const [ key, value ] of Object.entries(options ?? {})) {
             switch (true) {
@@ -97,6 +97,6 @@ export class APIFetch {
             );
         }
 
-        return json;
+        return { status: resp.status, json };
     }
 }

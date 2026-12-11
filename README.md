@@ -202,8 +202,10 @@ try {
 
 - **`InvalidJSONError`**: the JSON has no numeric `Codigo` and string `Descripcion`,
   or a successful response lacks the data of the method, such as `SeriesInfos` or
-  `Series.Obs`. `received` holds the parsed JSON. `status` holds the HTTP status,
-  or `null` when the check happened after the request.
+  `Series.Obs`, or one of their items is not an object with its dates as strings.
+  `received` holds the parsed JSON, or the malformed item (the message says which
+  one, e.g. `SeriesInfos[3]`). `status` holds the HTTP status, or `null` when the
+  injected `fetch` gave none.
 
 - **`FailedJSONResponseError`**: `Codigo` is not `0`, or the HTTP status is not
   2xx. `code` is the API's error code, `message` its description and `status` the

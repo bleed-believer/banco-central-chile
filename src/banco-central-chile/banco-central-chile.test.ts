@@ -3,15 +3,15 @@ import { BancoCentralChile } from './banco-central-chile.ts';
 import { describe, it } from 'node:test';
 
 /**
- * Builds an "apiFetchConstructor" whose "fetch" resolves with "response"
- * and counts how many times it was called.
+ * Builds an "apiFetchConstructor" whose "fetch" resolves with "json" and
+ * "status", and counts how many times it was called.
  */
-function fakeAPIFetch(response: unknown) {
+function fakeAPIFetch(json: unknown, status: number | null = 200) {
     const calls = { count: 0 };
     const apiFetchConstructor = class {
         fetch = () => {
             calls.count++;
-            return Promise.resolve(response as any);
+            return Promise.resolve({ status, json: json as any });
         };
     };
 
@@ -22,7 +22,7 @@ describe('BancoCentralChile', async () => {
     it('BancoCentralChile.searchSeries', async (t: it.TestContext) => {
         const bcc = new BancoCentralChile('caca', undefined, {
             apiFetchConstructor: class {
-                fetch = () => Promise.resolve({
+                fetch = () => Promise.resolve({ status: 200, json: {
                     Codigo: 0,
                     Descripcion: 'Success',
                     SeriesInfos: [
@@ -47,7 +47,7 @@ describe('BancoCentralChile', async () => {
                             updatedAt:          '30-01-2026',
                         }
                     ]
-                })
+                } })
             }
         });
 
@@ -79,7 +79,7 @@ describe('BancoCentralChile', async () => {
     it('BancoCentralChile.getSeries', async (t: it.TestContext) => {
         const bcc = new BancoCentralChile('caca', undefined, {
             apiFetchConstructor: class {
-                fetch = () => Promise.resolve({
+                fetch = () => Promise.resolve({ status: 200, json: {
                     Codigo: 0,
                     Descripcion: 'Success',
                     Series: {
@@ -99,7 +99,7 @@ describe('BancoCentralChile', async () => {
                             }
                         ]
                     }
-                })
+                } })
             }
         });
 
@@ -133,12 +133,12 @@ describe('BancoCentralChile', async () => {
             apiFetchConstructor: class {
                 fetch = (opts: Record<string, any>, init?: { signal?: AbortSignal; }) => {
                     signals.push(init?.signal);
-                    return Promise.resolve({
+                    return Promise.resolve({ status: 200, json: {
                         Codigo: 0,
                         Descripcion: 'Success',
                         SeriesInfos: [],
                         Series: { seriesId: 'foo', descripEsp: 'foo', descripIng: 'foo', Obs: [] }
-                    } as any);
+                    } as any });
                 };
             }
         });
@@ -177,12 +177,12 @@ describe('BancoCentralChile', async () => {
 
         for (const [ title, body ] of searchSeriesBodies) {
             it(`searchSeries: thrown ${title}`, async (t: it.TestContext) => {
-                const { apiFetchConstructor } = fakeAPIFetch(body);
+                const { apiFetchConstructor } = fakeAPIFetch(body, 203);
                 const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
 
                 await t.assert.rejects(bcc.searchSeries('DAILY'), (err: unknown) => {
                     t.assert.ok(err instanceof InvalidJSONError);
-                    t.assert.strictEqual(err.status, null);
+                    t.assert.strictEqual(err.status, 203);
                     t.assert.deepStrictEqual(err.received, body);
                     t.assert.match(err.message, /^Expected \{"SeriesInfos": object\[\]\}, received /);
                     return true;
@@ -199,14 +199,85 @@ describe('BancoCentralChile', async () => {
 
         for (const [ title, body ] of getSeriesBodies) {
             it(`getSeries: thrown ${title}`, async (t: it.TestContext) => {
-                const { apiFetchConstructor } = fakeAPIFetch(body);
+                const { apiFetchConstructor } = fakeAPIFetch(body, 203);
                 const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
 
                 await t.assert.rejects(bcc.getSeries('foo'), (err: unknown) => {
                     t.assert.ok(err instanceof InvalidJSONError);
-                    t.assert.strictEqual(err.status, null);
+                    t.assert.strictEqual(err.status, 203);
                     t.assert.deepStrictEqual(err.received, body);
                     t.assert.match(err.message, /^Expected \{"Series": \{"Obs": object\[\]\}\}, received /);
+                    return true;
+                });
+            });
+        }
+        const seriesInfo = {
+            seriesId:           'foo',
+            frequencyCode:      'DAILY',
+            spanishTitle:       'foo',
+            englishTitle:       'foo',
+            firstObservation:   'ND',
+            lastObservation:    'ND',
+            createdAt:          '01-01-2026',
+            updatedAt:          '01-01-2026',
+        };
+
+        const { lastObservation, ...withoutLastObservation } = seriesInfo;
+        const badSeriesInfos: [ string, unknown ][] = [
+            [ 'null',                           null ],
+            [ 'a string',                       'foo' ],
+            [ 'without "lastObservation"',      withoutLastObservation ],
+            [ 'with "createdAt" null',          { ...seriesInfo, createdAt: null } ],
+            [ 'with "firstObservation" number', { ...seriesInfo, firstObservation: 20260101 } ],
+        ];
+
+        for (const [ title, item ] of badSeriesInfos) {
+            it(`searchSeries: thrown with a "SeriesInfos" item ${title}`, async (t: it.TestContext) => {
+                const { apiFetchConstructor } = fakeAPIFetch({
+                    Codigo: 0,
+                    Descripcion: 'Success',
+                    SeriesInfos: [ seriesInfo, item ]
+                });
+
+                const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+                await t.assert.rejects(bcc.searchSeries('DAILY'), (err: unknown) => {
+                    t.assert.ok(err instanceof InvalidJSONError);
+                    t.assert.strictEqual(err.status, 200);
+                    t.assert.deepStrictEqual(err.received, item);
+                    t.assert.strictEqual(
+                        err.message,
+                        'Expected SeriesInfos[1] as {"firstObservation": string; "lastObservation": string; ' +
+                        `"updatedAt": string; "createdAt": string}, received ${JSON.stringify(item)}`
+                    );
+                    return true;
+                });
+            });
+        }
+
+        const observation = { indexDateString: '01-01-2026', statusCode: 'OK', value: '1' };
+        const badObservations: [ string, unknown ][] = [
+            [ 'null',                           null ],
+            [ 'a number',                       666 ],
+            [ 'without "indexDateString"',      { statusCode: 'OK', value: '1' } ],
+        ];
+
+        for (const [ title, item ] of badObservations) {
+            it(`getSeries: thrown with a "Series.Obs" item ${title}`, async (t: it.TestContext) => {
+                const { apiFetchConstructor } = fakeAPIFetch({
+                    Codigo: 0,
+                    Descripcion: 'Success',
+                    Series: { seriesId: 'foo', descripEsp: 'foo', descripIng: 'foo', Obs: [ observation, item ] }
+                });
+
+                const bcc = new BancoCentralChile('caca', undefined, { apiFetchConstructor });
+                await t.assert.rejects(bcc.getSeries('foo'), (err: unknown) => {
+                    t.assert.ok(err instanceof InvalidJSONError);
+                    t.assert.strictEqual(err.status, 200);
+                    t.assert.deepStrictEqual(err.received, item);
+                    t.assert.strictEqual(
+                        err.message,
+                        `Expected Series.Obs[1] as {"indexDateString": string}, received ${JSON.stringify(item)}`
+                    );
                     return true;
                 });
             });
@@ -258,11 +329,11 @@ describe('BancoCentralChile', async () => {
                 apiFetchConstructor: class {
                     fetch = (opts: Record<string, any>) => {
                         options.push(opts);
-                        return Promise.resolve({
+                        return Promise.resolve({ status: 200, json: {
                             Codigo: 0,
                             Descripcion: 'Success',
                             Series: { seriesId: 'foo', descripEsp: 'foo', descripIng: 'foo', Obs: [] }
-                        } as any);
+                        } as any });
                     };
                 }
             });

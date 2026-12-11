@@ -60,11 +60,28 @@ describe('APIFetch', () => {
         });
 
         const res = await api.fetch({ foo: 'bar', bak: 666 });
-        t.assert.strictEqual(res.Codigo, 0);
-        t.assert.strictEqual(res.Descripcion, 'jajaja');
+        t.assert.strictEqual(res.status, 200);
+        t.assert.strictEqual(res.json.Codigo, 0);
+        t.assert.strictEqual(res.json.Descripcion, 'jajaja');
         t.assert.strictEqual(urls[0].searchParams.get('foo'),      'bar');
         t.assert.strictEqual(urls[0].searchParams.get('bak'),      '666');
         t.assert.strictEqual(urls[0].searchParams.get('token'),    'caca');
+    });
+
+    it('Return the HTTP status with the JSON', async (t: it.TestContext) => {
+        const statuses: (number | null)[] = [];
+        for (const status of [ 203, null ]) {
+            const api = new APIFetch('caca', undefined, {
+                fetch: () => Promise.resolve({
+                    ...fakeResponse({ Codigo: 0, Descripcion: 'Success' }),
+                    status
+                })
+            });
+
+            statuses.push((await api.fetch()).status);
+        }
+
+        t.assert.deepStrictEqual(statuses, [ 203, null ]);
     });
 
     it('Decode ISO-8859-1 response', async (t: it.TestContext) => {
@@ -77,7 +94,7 @@ describe('APIFetch', () => {
         });
 
         const res = await api.fetch<{ title: string; }>();
-        t.assert.strictEqual(res.title, 'Índice licitación año, Dólar');
+        t.assert.strictEqual(res.json.title, 'Índice licitación año, Dólar');
     });
 
     it('Decode UTF-8 response', async (t: it.TestContext) => {
@@ -90,7 +107,7 @@ describe('APIFetch', () => {
         });
 
         const res = await api.fetch<{ title: string; }>();
-        t.assert.strictEqual(res.title, 'Índice licitación año, Dólar');
+        t.assert.strictEqual(res.json.title, 'Índice licitación año, Dólar');
     });
 
     it('Decode as ISO-8859-1 without charset', async (t: it.TestContext) => {
@@ -103,7 +120,7 @@ describe('APIFetch', () => {
         });
 
         const res = await api.fetch<{ title: string; }>();
-        t.assert.strictEqual(res.title, 'licitación');
+        t.assert.strictEqual(res.json.title, 'licitación');
     });
 
     it('Call the global fetch with "globalThis" as "this"', async (t: it.TestContext) => {
@@ -121,7 +138,7 @@ describe('APIFetch', () => {
 
         const api = new APIFetch('caca');
         const res = await api.fetch();
-        t.assert.strictEqual(res.Descripcion, 'Success');
+        t.assert.strictEqual(res.json.Descripcion, 'Success');
     });
 
     describe('FailedJSONResponseError', () => {
