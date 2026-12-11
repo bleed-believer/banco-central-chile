@@ -1,6 +1,6 @@
 # @bleed-believer/banco-central-chile
 
-A small, typed client for the [Banco Central de Chile's statistics API](https://si3.bcentral.cl/Siete/es/Siete/API)
+A small, typed client for the [Banco Central de Chile's statistics API](https://si3.bcentral.cl/Siete/ES/Siete/API?respuesta=)
 (Base de Datos Estadísticos, BDE). Fetch any series, such as the _dólar observado_, the
 _UF_ or the _TPM_, and get real `Date` objects back instead of `DD-MM-YYYY` strings.
 
@@ -29,7 +29,7 @@ It has no runtime dependencies. What it handles for you:
 
 ## Requirements
 
-- **An API key.** Register on the [API page](https://si3.bcentral.cl/Siete/es/Siete/API)
+- **An API key.** Register on the [API page](https://si3.bcentral.cl/estadisticas/Principal1/Web_Services/acceso_api.html)
   of the Banco Central de Chile. The key is the `token` the API asks for.
 - **A server-side runtime with a global `fetch`**, such as Node.js 22+. The
   library is meant for the backend: see [Browsers](#browsers).
