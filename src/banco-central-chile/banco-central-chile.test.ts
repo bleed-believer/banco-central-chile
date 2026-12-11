@@ -1,4 +1,4 @@
-import { InvalidDateError, InvalidJSONError } from '../errors/index.ts';
+import { InvalidAPIKeyError, InvalidDateError, InvalidJSONError } from '../errors/index.ts';
 import { BancoCentralChile } from './banco-central-chile.ts';
 import { describe, it } from 'node:test';
 
@@ -166,6 +166,59 @@ describe('BancoCentralChile', async () => {
         t.assert.deepStrictEqual(args, [
             [ 'caca', 'https://proxy.example.com/bcch' ]
         ]);
+    });
+
+    describe('InvalidAPIKeyError', () => {
+        const keys: [ string, unknown, string ][] = [
+            [ 'undefined',          undefined,      'undefined' ],
+            [ 'null',               null,           'null' ],
+            [ 'a number',           666,            'number' ],
+            [ 'an empty string',    '',             'an empty string' ],
+            [ 'only whitespace',    ' \n\t',        'an empty string' ],
+        ];
+
+        for (const [ title, apiKey, received ] of keys) {
+            it(`Thrown with ${title}, without creating APIFetch`, (t: it.TestContext) => {
+                const { calls, apiFetchConstructor } = fakeAPIFetch({});
+                let created = 0;
+                const counted = class extends apiFetchConstructor {
+                    constructor() {
+                        super();
+                        created++;
+                    }
+                };
+
+                t.assert.throws(
+                    () => new BancoCentralChile(apiKey as any, undefined, { apiFetchConstructor: counted }),
+                    (err: unknown) => {
+                        t.assert.ok(err instanceof InvalidAPIKeyError);
+                        t.assert.strictEqual(
+                            err.message,
+                            `Invalid API key: expected a non-empty string, received ${received}.`
+                        );
+                        return true;
+                    }
+                );
+
+                t.assert.strictEqual(created, 0);
+                t.assert.strictEqual(calls.count, 0);
+            });
+        }
+
+        it('Passes a key with spaces around it as it is', (t: it.TestContext) => {
+            const keys: unknown[] = [];
+            new BancoCentralChile(' caca\n', undefined, {
+                apiFetchConstructor: class {
+                    constructor(apiKey: unknown) {
+                        keys.push(apiKey);
+                    }
+
+                    fetch = () => Promise.reject(new Error('Not called'));
+                }
+            });
+
+            t.assert.deepStrictEqual(keys, [ ' caca\n' ]);
+        });
     });
 
     describe('InvalidJSONError', () => {

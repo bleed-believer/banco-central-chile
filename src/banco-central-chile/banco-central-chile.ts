@@ -3,7 +3,7 @@ import type { SearchSeriesFrequency, SeriesInfo, SearchSeriesResponse } from './
 import type { Series, GetSeriesOptions, GetSeriesResponse, RequestOptions } from './interfaces/index.ts';
 
 import { DateConverter } from '../date-converter/date-converter.ts';
-import { InvalidDateError, InvalidJSONError } from '../errors/index.ts';
+import { InvalidAPIKeyError, InvalidDateError, InvalidJSONError } from '../errors/index.ts';
 import { APIFetch } from '../api-fetch/index.ts';
 
 /**
@@ -29,6 +29,12 @@ export class BancoCentralChile {
     #apiFetch: APIFetchObject;
 
     constructor(apiKey: string, baseURL?: string | URL, inject?: BancoCentralChileInject) {
+        // Whitespace only counts as empty. A key with spaces around it is
+        // sent as it is: trimming it would hide the mistake.
+        if (typeof apiKey !== 'string' || apiKey.trim() === '') {
+            throw new InvalidAPIKeyError(apiKey);
+        }
+
         this.#apiFetch = inject?.apiFetchConstructor
         ?   new inject.apiFetchConstructor(apiKey, baseURL)
         :   new APIFetch(apiKey, baseURL);

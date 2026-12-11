@@ -31,7 +31,7 @@ It has no runtime dependencies. What it handles for you:
 
 - **An API key.** Register on the [API page](https://si3.bcentral.cl/Siete/es/Siete/API)
   of the Banco Central de Chile. The key is the `token` the API asks for.
-- **A server-side runtime with a global `fetch`**, such as Node.js 20+. The
+- **A server-side runtime with a global `fetch`**, such as Node.js 22+. The
   library is meant for the backend: see [Browsers](#browsers).
 - **ESM.** The package is only published as an ES module.
 
@@ -181,6 +181,7 @@ try {
 | `InvalidJSONError`        | The body is JSON, but not the shape the API answers with.         | `status`, `received`        |
 | `FailedJSONResponseError` | The API answered with an error.                                   | `code`, `status`            |
 | `InvalidDateError`        | A date can't be converted, in either direction.                   | `value`                     |
+| `InvalidAPIKeyError`      | The API key is missing or empty.                                  |                             |
 
 - **`RequestFailedError`**: `fetch` failed before getting a response (DNS, refused
   connection, reset socket), or the connection dropped while reading the body. The
@@ -225,6 +226,12 @@ try {
   which case nothing is sent to the API; or the API sent a date that is not a valid
   `DD-MM-YYYY`. `value` holds the value that failed. To leave out `from` or `to`,
   omit it or pass `undefined`.
+
+- **`InvalidAPIKeyError`**: thrown by the `BancoCentralChile` constructor when the
+  API key is not a string (e.g. `process.env.API_KEY` when the variable is not
+  set) or is empty or only whitespace, so the mistake shows up before any request
+  instead of as the API's code `-5`. The message only says the type received,
+  never the value. A key with spaces around it is sent as it is.
 
 The properties in the table are plain own properties, so `console.log(err)`,
 `JSON.stringify(err)` and structured loggers show them along with the message.

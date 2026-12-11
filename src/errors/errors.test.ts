@@ -1,4 +1,4 @@
-import { BancoCentralChileError, FailedJSONResponseError, InvalidDateError } from './index.ts';
+import { BancoCentralChileError, FailedJSONResponseError, InvalidAPIKeyError, InvalidDateError } from './index.ts';
 import { InvalidJSONError, NonJSONResponseError, RequestAbortedError, RequestFailedError } from './index.ts';
 import { describe, it } from 'node:test';
 import { truncate } from './truncate.ts';
@@ -13,6 +13,7 @@ describe('Errors', () => {
         [ 'InvalidJSONError',           new InvalidJSONError(200, {}) ],
         [ 'FailedJSONResponseError',    new FailedJSONResponseError(-1, 'foo', 200) ],
         [ 'InvalidDateError',           new InvalidDateError('foo', 'foo') ],
+        [ 'InvalidAPIKeyError',         new InvalidAPIKeyError(undefined) ],
     ];
 
     for (const [ name, err ] of errors) {
